@@ -1,0 +1,1594 @@
+{
+  "id": "491ed6ca-a43c-5d08-ad2f-7c12ee13ecd1",
+  "revision": 0,
+  "version": 0.4,
+  "last_node_id": 40,
+  "last_link_id": 26,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        20,
+        100
+      ],
+      "size": [
+        390,
+        110
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "unet_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "unet_name"
+          }
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "weight_dtype"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "mossImageINT8INT6_mossImageSFTINT8.safetensors",
+        "default"
+      ],
+      "title": "MOSS SFT INT8"
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        20,
+        260
+      ],
+      "size": [
+        390,
+        140
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "clip_name"
+          }
+        },
+        {
+          "name": "type",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "type"
+          }
+        },
+        {
+          "name": "device",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "device"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            4,
+            6,
+            10,
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen3.5_9b_int8_convrot.safetensors",
+        "moss_image",
+        "default"
+      ],
+      "title": "Qwen 3.5 9B INT8 — generation + encoding"
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        20,
+        450
+      ],
+      "size": [
+        390,
+        90
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "vae_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "vae_name"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            20
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "moss_image_vae_fp32.safetensors"
+      ],
+      "title": "MOSS bundled VAE"
+    },
+    {
+      "id": 10,
+      "type": "UmiAIWildcardNode",
+      "pos": [
+        460,
+        100
+      ],
+      "size": [
+        590,
+        830
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "text"
+          }
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 5,
+          "shape": 7
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 6,
+          "shape": 7
+        },
+        {
+          "name": "lora_tags_behavior",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "lora_tags_behavior"
+          },
+          "shape": 7
+        },
+        {
+          "name": "lora_cache_limit",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "lora_cache_limit"
+          },
+          "shape": 7
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "width"
+          },
+          "shape": 7
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "height"
+          },
+          "shape": 7
+        },
+        {
+          "name": "bypass_phrase",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "bypass_phrase"
+          },
+          "shape": 7
+        },
+        {
+          "name": "bypass_phrases",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "bypass_phrases"
+          },
+          "shape": 7
+        },
+        {
+          "name": "prompt_profile",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "prompt_profile"
+          },
+          "shape": 7
+        },
+        {
+          "name": "prompt_preset",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "prompt_preset"
+          },
+          "shape": 7
+        },
+        {
+          "name": "preset_placement",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "preset_placement"
+          },
+          "shape": 7
+        },
+        {
+          "name": "section_order",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "section_order"
+          },
+          "shape": 7
+        },
+        {
+          "name": "dry_run",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "dry_run"
+          },
+          "shape": 7
+        },
+        {
+          "name": "anima_prompt_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "anima_prompt_mode"
+          },
+          "shape": 7
+        },
+        {
+          "name": "anima_artist_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "anima_artist_mode"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_text",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_text"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_negative",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_negative"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_seed",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_seed"
+          },
+          "shape": 7
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            7
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "negative_text",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            1,
+            14
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            2,
+            15
+          ]
+        },
+        {
+          "name": "lora_info",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "input_text",
+          "type": "STRING",
+          "links": [
+            24
+          ]
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "bypass_matches",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "explain_json",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "prompt_diff",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "artist_chain",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UmiAIWildcardNode",
+        "umi_widget_values_by_name": {
+          "text": "__moss/any__",
+          "seed": 42,
+          "control_after_generate": "randomize",
+          "lora_tags_behavior": "Disabled",
+          "lora_cache_limit": 0,
+          "width": 1008,
+          "height": 1504,
+          "bypass_phrase": "",
+          "bypass_phrases": "",
+          "prompt_profile": "None",
+          "prompt_preset": "none",
+          "preset_placement": "append",
+          "section_order": "",
+          "dry_run": false,
+          "anima_prompt_mode": "off",
+          "anima_artist_mode": "keep in prompt",
+          "_frozen_text": "",
+          "_frozen_negative": "",
+          "_frozen_seed": ""
+        }
+      },
+      "widgets_values": [
+        "__moss/any__",
+        42,
+        "randomize",
+        "Disabled",
+        0,
+        1008,
+        1504,
+        "",
+        "",
+        "None",
+        "none",
+        "append",
+        "",
+        false,
+        "off",
+        "keep in prompt",
+        "",
+        "",
+        ""
+      ],
+      "title": "1. UMI draft, size and medium LoRAs"
+    },
+    {
+      "id": 11,
+      "type": "UmiMossPromptGenerator",
+      "pos": [
+        1090,
+        100
+      ],
+      "size": [
+        440,
+        830
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 4
+        },
+        {
+          "name": "subject",
+          "type": "STRING",
+          "link": 3,
+          "widget": {
+            "name": "subject"
+          }
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "direction",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "direction"
+          }
+        },
+        {
+          "name": "surrealism",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "surrealism"
+          }
+        },
+        {
+          "name": "length",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "length"
+          }
+        },
+        {
+          "name": "negative_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "negative_mode"
+          }
+        },
+        {
+          "name": "temperature",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "temperature"
+          }
+        },
+        {
+          "name": "max_tokens",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "max_tokens"
+          }
+        },
+        {
+          "name": "references",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "references"
+          },
+          "shape": 7
+        },
+        {
+          "name": "instructions",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "instructions"
+          },
+          "shape": 7
+        },
+        {
+          "name": "reference_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "reference_mode"
+          },
+          "shape": 7
+        },
+        {
+          "name": "novelty_memory",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "novelty_memory"
+          },
+          "shape": 7
+        },
+        {
+          "name": "memory_group",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "memory_group"
+          },
+          "shape": 7
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": 1,
+          "widget": {
+            "name": "width"
+          },
+          "shape": 7
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 2,
+          "widget": {
+            "name": "height"
+          },
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            12,
+            22,
+            25
+          ]
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "title",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UmiMossPromptGenerator"
+      },
+      "widgets_values": [
+        "",
+        42,
+        "randomize",
+        "polish wildcard draft",
+        "grounded",
+        "balanced",
+        "empty",
+        0.7,
+        1024,
+        "",
+        "",
+        "rotating library + custom",
+        "off",
+        "moss-exploration",
+        0,
+        0
+      ],
+      "title": "2. Polish the draft or write a comic layout"
+    },
+    {
+      "id": 20,
+      "type": "UmiMossTextEncode",
+      "pos": [
+        1570,
+        100
+      ],
+      "size": [
+        330,
+        160
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 10
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 12,
+          "widget": {
+            "name": "text"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            16
+          ]
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "tokens",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UmiMossTextEncode"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "Positive — caption or comic layout JSON"
+    },
+    {
+      "id": 21,
+      "type": "UmiMossTextEncode",
+      "pos": [
+        1570,
+        310
+      ],
+      "size": [
+        330,
+        160
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 11
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": 13,
+          "widget": {
+            "name": "text"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "links": [
+            17
+          ]
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "tokens",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UmiMossTextEncode"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "Negative"
+    },
+    {
+      "id": 22,
+      "type": "EmptyFlux2LatentImage",
+      "pos": [
+        1570,
+        530
+      ],
+      "size": [
+        330,
+        130
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "link": 14,
+          "widget": {
+            "name": "width"
+          }
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 15,
+          "widget": {
+            "name": "height"
+          }
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "batch_size"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            18
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyFlux2LatentImage"
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        1
+      ],
+      "title": "128-channel MOSS latent — size from UMI"
+    },
+    {
+      "id": 23,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+        20,
+        980
+      ],
+      "size": [
+        390,
+        140
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 7
+        },
+        {
+          "name": "lora_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "lora_name"
+          }
+        },
+        {
+          "name": "strength_model",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "strength_model"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "Moss\\MOSS_Image_SFT_8_steps_dmd_v0.1.safetensors",
+        1.0
+      ],
+      "title": "Turbo LoRA — bypassed; enable for 8 steps, CFG 1"
+    },
+    {
+      "id": 28,
+      "type": "SkipLayerGuidanceDiTSimple",
+      "pos": [
+        20,
+        1160
+      ],
+      "size": [
+        390,
+        170
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 8
+        },
+        {
+          "name": "double_layers",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "double_layers"
+          }
+        },
+        {
+          "name": "single_layers",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "single_layers"
+          }
+        },
+        {
+          "name": "start_percent",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "start_percent"
+          }
+        },
+        {
+          "name": "end_percent",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "end_percent"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SkipLayerGuidanceDiTSimple"
+      },
+      "widgets_values": [
+        "",
+        "22",
+        0.0,
+        1.0
+      ],
+      "title": "SLG — skip layer 22 on the negative pass"
+    },
+    {
+      "id": 29,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        1570,
+        700
+      ],
+      "size": [
+        330,
+        120
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "value"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            13,
+            23
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
+      ],
+      "title": "Negative prompt — MOSS user guide default"
+    },
+    {
+      "id": 24,
+      "type": "KSampler",
+      "pos": [
+        1940,
+        100
+      ],
+      "size": [
+        340,
+        300
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 9
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 16
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 17
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 18
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "steps"
+          }
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "cfg"
+          }
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "sampler_name"
+          }
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "scheduler"
+          }
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "denoise"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            19
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        42,
+        "randomize",
+        28,
+        3.0,
+        "euler",
+        "sgm_uniform",
+        1.0
+      ],
+      "title": "MOSS SFT — 28 steps, CFG 3"
+    },
+    {
+      "id": 25,
+      "type": "VAEDecode",
+      "pos": [
+        1940,
+        470
+      ],
+      "size": [
+        340,
+        90
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 19
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 20
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": [],
+      "title": "Decode MOSS latent"
+    },
+    {
+      "id": 26,
+      "type": "UmiSaveImage",
+      "pos": [
+        2330,
+        100
+      ],
+      "size": [
+        430,
+        450
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 21
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": 22,
+          "shape": 7
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 23,
+          "shape": 7
+        },
+        {
+          "name": "input_prompt",
+          "type": "STRING",
+          "link": 24,
+          "shape": 7
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "UmiSaveImage"
+      },
+      "widgets_values": [
+        "MOSS/Umi"
+      ],
+      "title": "Save — resolved prompt and original UMI recipe"
+    },
+    {
+      "id": 27,
+      "type": "PreviewAny",
+      "pos": [
+        1940,
+        650
+      ],
+      "size": [
+        840,
+        300
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 25
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "Read the exact saved image prompt"
+    },
+    {
+      "id": 30,
+      "type": "Note",
+      "pos": [
+        20,
+        610
+      ],
+      "size": [
+        390,
+        320
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "Native MOSS supplies shift=5 and timestep multiplier=1. Keep that model sampling intact. Do not add the generic ModelSamplingSD3 node: its multiplier defaults to 1000. The matching Qwen encoder is shared by the LLM and both text encoders. Default device allows normal ComfyUI offloading. Use --fp32-vae if your launch configuration otherwise forces a lower VAE precision."
+      ],
+      "title": "Native MOSS model setup",
+      "color": "#24364b",
+      "bgcolor": "#34506f"
+    },
+    {
+      "id": 31,
+      "type": "Note",
+      "pos": [
+        460,
+        1010
+      ],
+      "size": [
+        1060,
+        240
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "The UMI node rolls a draft caption from wildcards/moss: __moss/any__ mixes photography, painting, anime, craft, art and photo types; __moss/photography__ picks any photo genre and __moss/photography[candid_snapshot]__ one genre. Each template sets its natural aspect ratio and adds medium-matched LoRAs from wildcards/moss/pools/loras.yaml; the model passes through this node so they apply. Append @@width=1008,height=1504@@ to force one size. direction: polish wildcard draft rewrites it with the LLM; wildcard draft as-is skips the LLM entirely for speed. Comics directions write panels and speech balloons as MOSS layout JSON; the UMI text becomes an optional premise, so clear it or type one. Never route the generator output through a Wildcard Processor. Hold the UMI and LLM seeds to keep a scene; randomize only KSampler for new images of it."
+      ],
+      "title": "Prompt controls",
+      "color": "#24364b",
+      "bgcolor": "#34506f"
+    },
+    {
+      "id": 32,
+      "type": "Note",
+      "pos": [
+        1570,
+        1010
+      ],
+      "size": [
+        970,
+        240
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "Templates set the size through the UMI node, which feeds both the LLM and image latent; the widgets are only the fallback. Use multiples of 16 and about 1 to 2 megapixels; comic panel boxes are laid out for this size. Keep prompt_profile=None, preset=none, and Anima modes off. Default is the full SFT model: 28 steps, CFG 3, Euler/sgm_uniform, layer-22 SLG, about 26 s at 1.5 MP on a 16 GB card. It follows the medium, candid poses and painterly marks far better than turbo. For speed, enable the turbo LoRA, bypass SLG, and set 8 steps, CFG 1, Euler/simple (about 6 s). A middle ground is LoRA 0.5 with 16 steps and CFG 2. Umi Save stores the encoded prompt, negative, and UMI subject in PNG metadata."
+      ],
+      "title": "Sampling, resolution, and metadata",
+      "color": "#24364b",
+      "bgcolor": "#34506f"
+    },
+    {
+      "id": 40,
+      "type": "PreviewAny",
+      "pos": [
+        1570,
+        -170
+      ],
+      "size": [
+        700,
+        160
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 26
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "Positive conditioning budget"
+    }
+  ],
+  "links": [
+    [
+      1,
+      10,
+      4,
+      11,
+      14,
+      "INT"
+    ],
+    [
+      2,
+      10,
+      5,
+      11,
+      15,
+      "INT"
+    ],
+    [
+      3,
+      10,
+      2,
+      11,
+      1,
+      "STRING"
+    ],
+    [
+      4,
+      2,
+      0,
+      11,
+      0,
+      "CLIP"
+    ],
+    [
+      5,
+      1,
+      0,
+      10,
+      2,
+      "MODEL"
+    ],
+    [
+      6,
+      2,
+      0,
+      10,
+      3,
+      "CLIP"
+    ],
+    [
+      7,
+      10,
+      0,
+      23,
+      0,
+      "MODEL"
+    ],
+    [
+      8,
+      23,
+      0,
+      28,
+      0,
+      "MODEL"
+    ],
+    [
+      9,
+      28,
+      0,
+      24,
+      0,
+      "MODEL"
+    ],
+    [
+      10,
+      2,
+      0,
+      20,
+      0,
+      "CLIP"
+    ],
+    [
+      11,
+      2,
+      0,
+      21,
+      0,
+      "CLIP"
+    ],
+    [
+      12,
+      11,
+      0,
+      20,
+      1,
+      "STRING"
+    ],
+    [
+      13,
+      29,
+      0,
+      21,
+      1,
+      "STRING"
+    ],
+    [
+      14,
+      10,
+      4,
+      22,
+      0,
+      "INT"
+    ],
+    [
+      15,
+      10,
+      5,
+      22,
+      1,
+      "INT"
+    ],
+    [
+      16,
+      20,
+      0,
+      24,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      17,
+      21,
+      0,
+      24,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      18,
+      22,
+      0,
+      24,
+      3,
+      "LATENT"
+    ],
+    [
+      19,
+      24,
+      0,
+      25,
+      0,
+      "LATENT"
+    ],
+    [
+      20,
+      3,
+      0,
+      25,
+      1,
+      "VAE"
+    ],
+    [
+      21,
+      25,
+      0,
+      26,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      11,
+      0,
+      26,
+      2,
+      "STRING"
+    ],
+    [
+      23,
+      29,
+      0,
+      26,
+      3,
+      "STRING"
+    ],
+    [
+      24,
+      10,
+      7,
+      26,
+      4,
+      "STRING"
+    ],
+    [
+      25,
+      11,
+      0,
+      27,
+      0,
+      "STRING"
+    ],
+    [
+      26,
+      20,
+      1,
+      40,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.46,
+      "offset": [
+        30,
+        60
+      ]
+    }
+  }
+}

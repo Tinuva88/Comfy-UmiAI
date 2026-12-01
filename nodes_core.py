@@ -152,6 +152,23 @@ def _lookup_prompt_widget(prompt, node_name, widget_name):
     return None
 
 
+_UNSAFE_FILENAME_CHARS_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+
+
+def _filename_safe(value, limit=100):
+    """A widget value as it can appear inside a file name.
+
+    The frontend replaces path separators in a substituted value so that
+    '%Loader.ckpt_name%' cannot create folders. The value was inserted raw
+    here: 'sub\\model.safetensors' made a directory, and a text widget with a
+    colon, a question mark or a line break made a name Windows refuses, which
+    failed the save after the image had already been generated. Long values are
+    cut for the same reason.
+    """
+    text = _UNSAFE_FILENAME_CHARS_RE.sub("_", str(value)).strip(" .")
+    return text[:limit].rstrip(" .")
+
+
 def apply_filename_tokens(filename_prefix, prompt=None):
     """Expand %date:...% and %Node Title.widget% in a save-path prefix.
 
@@ -179,7 +196,7 @@ def apply_filename_tokens(filename_prefix, prompt=None):
                 return _format_filename_date(parts[0][len("date:"):], now)
             return match.group(0)
         value = _lookup_prompt_widget(prompt, parts[0], parts[1])
-        return match.group(0) if value is None else str(value)
+        return match.group(0) if value is None else _filename_safe(value)
 
     return _TOKEN_RE.sub(replace, text)
 
@@ -272,7 +289,12 @@ class UmiSaveImage:
         fallback_keys = []
         for batch_number, image in enumerate(images):
             i = 255.0 * image.cpu().numpy()
-            img = Image.fromarray(np.clip(i, 0, 255).astype(np.uint8))
+            pixels = np.clip(i, 0, 255).astype(np.uint8)
+            if pixels.ndim == 3 and pixels.shape[2] == 1:
+                # A one-channel image (a mask routed in as an image) is
+                # greyscale; Pillow rejects the trailing axis of length one.
+                pixels = pixels[:, :, 0]
+            img = Image.fromarray(pixels)
 
             metadata = None
             if not skip_metadata:

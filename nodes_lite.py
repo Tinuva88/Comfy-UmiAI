@@ -5,6 +5,8 @@ import hashlib
 import json
 import logging
 import csv
+import difflib
+import fnmatch
 import gc
 import threading
 from collections import OrderedDict
@@ -27,7 +29,7 @@ from .shared_utils import (
     list_prompt_presets, lint_prompt_profile, list_prompt_profiles, apply_named_prompt_profile,
     lint_prompt_join_boundaries, lint_prompt_syntax
 )
-from .prompt_parser import find_lora_spans, find_settings_spans, find_wildcard_spans, parse_angle_yaml_specs, parse_key_value_csv, parse_lora_specs, parse_wildcard_specs, remove_spans
+from .prompt_parser import find_lora_spans, find_settings_spans, find_wildcard_spans, is_wildcard_pattern, parse_angle_yaml_specs, parse_key_value_csv, parse_lora_specs, parse_wildcard_specs, remove_spans, wildcard_name_has_choice
 
 # Import lean shared settings/debug helpers.
 from .nodes_core import UMI_SETTINGS, umi_debug_print
@@ -57,6 +59,83 @@ LORA_MEMORY_CACHE_LITE = OrderedDict()
 PROMPT_CACHE_LOCK = threading.RLock()
 # Iteration limits alone cannot stop a wildcard that doubles on each pass.
 MAX_EXPANDED_PROMPT_CHARS = 1_000_000
+# __*__ on a large collection would read every file into one pool. A pattern
+# that broad is almost always a typo, so it is refused with a clear message.
+MAX_PATTERN_FILES = 2000
+# Files in a wildcard folder that configure the engine rather than hold picks.
+PATTERN_SKIPPED_NAMES = frozenset({'globals', 'aliases'})
+
+
+LITERAL_RE = re.compile('\ue000(\\d+)\ue001')
+RAW_BLOCK_RE = re.compile(r'\[raw\](.*?)\[/raw\]', re.DOTALL | re.IGNORECASE)
+_JSON_SPACE_RE = re.compile(r'\s*')
+
+
+def _literal(literals, content):
+    literals.append(content)
+    return f'\ue000{len(literals) - 1}\ue001'
+
+
+def _json_prompt_parts(text):
+    """A JSON prompt as alternating structure and string-value parts.
+
+    Returns [structure, value, structure, ..., structure], or None when the
+    text is not a JSON object or array. Keys stay inside the structure parts.
+    """
+    text = text.strip()
+    if text[:1] not in ('{', '['):
+        return None
+    try:
+        json.loads(text)
+    except ValueError:
+        return None
+    parts = []
+    start = i = 0
+    while i < len(text):
+        if text[i] != '"':
+            i += 1
+            continue
+        end = i + 1
+        while text[end] != '"':
+            end += 2 if text[end] == '\\' else 1
+        if text[_JSON_SPACE_RE.match(text, end + 1).end():][:1] != ':':
+            parts.append(text[start:i + 1])
+            parts.append(json.loads(text[i:end + 1]))
+            start = end
+        i = end + 1
+    parts.append(text[start:])
+    return parts
+
+
+def _mask_literal_text(text):
+    """Hide text the engine must not read. Returns (masked, literals, as_json)."""
+    literals = []
+    parts = _json_prompt_parts(text)
+    if parts is None:
+        return RAW_BLOCK_RE.sub(lambda m: _literal(literals, m.group(1)), text), literals, False
+    masked = ''.join(part if index % 2 else _literal(literals, part) for index, part in enumerate(parts))
+    return masked, literals, True
+
+
+def _unmask_literals(text, literals):
+    return LITERAL_RE.sub(lambda m: literals[int(m.group(1))], text)
+
+
+def _rebuild_json_prompt(text, literals):
+    """Put expanded string values back between the JSON structure parts.
+
+    Returns (json_text, stray_text), or (None, "") when a structure part was
+    lost or moved during expansion.
+    """
+    pieces = LITERAL_RE.split(text)
+    if [int(index) for index in pieces[1::2]] != list(range(len(literals))):
+        return None, ""
+    out = []
+    for literal, value in zip(literals, pieces[2::2]):
+        out.append(literal)
+        out.append(json.dumps(value.strip(), ensure_ascii=False)[1:-1])
+    out.pop()
+    return ''.join(out), (pieces[0] + pieces[-1]).strip(' ,')
 
 
 def _check_prompt_size(text):
@@ -74,6 +153,32 @@ def _processing_limit(name, default, minimum, maximum):
     except (TypeError, ValueError, OverflowError):
         value = default
     return max(minimum, min(maximum, value))
+
+_LORA_OVERRIDES_MEMO = {"stat": None, "data": {}}
+
+
+def _lora_browser_overrides_path():
+    return os.path.join(os.path.dirname(__file__), "lora_overrides.json")
+
+
+def _load_lora_browser_overrides():
+    """lora_overrides.json as written by the LoRA Browser, re-read when it changes."""
+    path = _lora_browser_overrides_path()
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return {}
+    signature = (stat.st_mtime_ns, stat.st_size)
+    if _LORA_OVERRIDES_MEMO["stat"] != signature:
+        try:
+            with open(path, 'r', encoding='utf-8-sig') as handle:
+                data = json.load(handle)
+        except Exception:
+            data = {}
+        _LORA_OVERRIDES_MEMO["data"] = data if isinstance(data, dict) else {}
+        _LORA_OVERRIDES_MEMO["stat"] = signature
+    return _LORA_OVERRIDES_MEMO["data"]
+
 
 # ==============================================================================
 # HELPER FUNCTIONS
@@ -154,16 +259,30 @@ class TagLoader(TagLoaderBase):
         cached_setting = GLOBAL_INDEX_LITE.get('use_folder_paths', None)
         current_signature = scan_wildcard_files(self.wildcard_paths)
         cached_signature = GLOBAL_INDEX_LITE.get('signature')
+        cached_catalog = GLOBAL_INDEX_LITE.get('file_catalog')
+        if (GLOBAL_INDEX_LITE['built'] and cached_setting == self.use_folder_paths
+                and cached_signature == current_signature and cached_catalog is not None):
+            # Nothing on disk changed: the catalog built from this exact
+            # signature is still right, so do not rebuild thousands of records
+            # on every run. Records are read-only once built.
+            self.file_catalog = cached_catalog
+            self.catalog_keys = GLOBAL_INDEX_LITE['catalog_keys']
+            self.files_index = GLOBAL_INDEX_LITE['files']
+            self.umi_tags = GLOBAL_INDEX_LITE['tags']
+            self.entry_names = GLOBAL_INDEX_LITE.get('entry_names', {})
+            return
+
         self.file_catalog = []
         self.catalog_keys = {}
         for item in current_signature:
             if len(item) != 4:
                 continue
             root, relative, mtime_ns, size = item
-            record = dict(root=root, relative_path=relative,
-                          path=os.path.join(root, relative), mtime_ns=mtime_ns, size=size)
-            self.file_catalog.append(record)
             key = os.path.splitext(relative)[0].lower()
+            record = dict(root=root, relative_path=relative,
+                          path=os.path.join(root, relative), mtime_ns=mtime_ns, size=size,
+                          lookup_key=key)
+            self.file_catalog.append(record)
             for alias in {key, key.rsplit('/', 1)[-1]}:
                 self.catalog_keys.setdefault(alias, []).append(record)
 
@@ -210,6 +329,8 @@ class TagLoader(TagLoaderBase):
         GLOBAL_INDEX_LITE['entry_names'] = self.entry_names
         GLOBAL_INDEX_LITE['use_folder_paths'] = self.use_folder_paths
         GLOBAL_INDEX_LITE['signature'] = current_signature
+        GLOBAL_INDEX_LITE['file_catalog'] = self.file_catalog
+        GLOBAL_INDEX_LITE['catalog_keys'] = self.catalog_keys
 
     def _read_yaml(self, file_path):
         stat = os.stat(file_path)
@@ -301,8 +422,99 @@ class TagLoader(TagLoaderBase):
 
     # load_globals is inherited from TagLoaderBase.
 
+    def has_wildcard(self, file_key):
+        """Whether a name (or pattern) resolves to at least one wildcard file."""
+        key = str(file_key or "").strip()
+        if key.startswith('@') and ':' in key:
+            key = key.split(':', 1)[1].strip()
+        key = str(self.resolve_wildcard_alias(key)).replace("\\", "/")
+        if is_wildcard_pattern(key):
+            return bool(self._pattern_records(key))
+        return key.lower() in self.catalog_keys
+
+    def _pattern_records(self, pattern):
+        """Catalog files named by a glob pattern, earliest wildcard root first.
+
+        A pattern without "/" is matched against file names in any folder; a
+        pattern with "/" is matched against the path below the wildcard root.
+        A file overridden by an earlier root is listed once.
+        """
+        pattern = pattern.replace("\\", "/").lower()
+        # The catalog cannot change during a run, and one prompt usually asks
+        # for the same pattern several times (once per expansion pass).
+        memo = self.__dict__.setdefault('_pattern_memo', {})
+        if pattern in memo:
+            return memo[pattern]
+        match_path = '/' in pattern
+        records = memo[pattern] = []
+        seen = set()
+        for record in self.file_catalog:
+            key = record['lookup_key']
+            name = key.rsplit('/', 1)[-1]
+            if key in seen or name in PATTERN_SKIPPED_NAMES:
+                continue
+            if fnmatch.fnmatchcase(key if match_path else name, pattern):
+                seen.add(key)
+                records.append(record)
+        return records
+
+    def _load_record(self, record):
+        """One catalog file's entries, parsed once per (mtime, size)."""
+        cache_key = f"path_{record['path']}"
+        stat_signature = (record['mtime_ns'], record['size'])
+        cached_info = FILE_MTIME_CACHE_LITE.get(cache_key)
+        if cached_info and cached_info.get('stat') == stat_signature and cache_key in GLOBAL_CACHE_LITE:
+            return GLOBAL_CACHE_LITE[cache_key]
+        self.last_load_error = None
+        result = self.load_file(record['path'])
+        GLOBAL_CACHE_LITE[cache_key] = result
+        FILE_MTIME_CACHE_LITE[cache_key] = {'path': record['path'], 'stat': stat_signature, 'error': self.last_load_error}
+        return result
+
+    def _load_from_pattern(self, pattern):
+        """__name*__ / __folder/*__: one pool made of every matching file."""
+        cache_key = f"glob_{pattern.lower()}"
+        records = self._pattern_records(pattern)
+        signature = tuple((r['path'], r['mtime_ns'], r['size']) for r in records)
+        cached_info = FILE_MTIME_CACHE_LITE.get(cache_key, {})
+        if cache_key in GLOBAL_CACHE_LITE and cached_info.get('candidates') == signature:
+            self.last_loaded_file_info = dict(cached_info, cache_hit=True)
+            return GLOBAL_CACHE_LITE[cache_key]
+
+        info = {
+            'pattern': pattern,
+            'matched_files': len(records),
+            'relative_path': f"{pattern} ({len(records)} files)",
+            'candidates': signature,
+        }
+        entries = []
+        if not records:
+            info['missing'] = True
+        elif len(records) > MAX_PATTERN_FILES:
+            info['error'] = (
+                f"the pattern matches {len(records):,} files; at most {MAX_PATTERN_FILES:,} "
+                "can be pooled. Narrow the pattern."
+            )
+        else:
+            unreadable = []
+            for record in records:
+                loaded = self._load_record(record)
+                if not loaded and (FILE_MTIME_CACHE_LITE.get(f"path_{record['path']}") or {}).get('error'):
+                    unreadable.append(record['relative_path'])
+                entries.extend(loaded)
+            if unreadable:
+                info['unreadable'] = unreadable
+            if not entries:
+                info['empty_match'] = True
+        GLOBAL_CACHE_LITE[cache_key] = entries
+        FILE_MTIME_CACHE_LITE[cache_key] = info
+        self.last_loaded_file_info = dict(info, cache_hit=False)
+        return entries
+
     def load_from_file(self, file_key):
         file_key = file_key.replace("\\", "/")
+        if is_wildcard_pattern(file_key):
+            return self._load_from_pattern(file_key)
         cache_key = f"file_{file_key}"
         self.last_loaded_file_info = None
         candidates = self.catalog_keys.get(file_key.lower(), [])
@@ -479,6 +691,8 @@ class TagSelector(TagSelectorBase):
         self.neg_suffixes = []
         self.wildcard_trace = []
         self.diagnostics = []
+        # lower-cased name -> the spelling first used for it in this run.
+        self.key_spellings = {}
 
     def clear_seeded_values(self):
         self.seeded_values.clear()
@@ -559,6 +773,10 @@ class TagSelector(TagSelectorBase):
             scope_override = getattr(self, 'assignment_scope', None)
         rng = self.get_rng(scope_override or tag_key)
         tag_key = self.tag_loader.resolve_wildcard_alias(tag_key)
+        # Files are found without regard to case or slash direction, so the
+        # roll has to be remembered the same way. Otherwise __Color__ and
+        # __color__ read one file but disagree within a single prompt.
+        tag_key = self.key_spellings.setdefault(tag_key.replace("\\", "/").lower(), tag_key)
         # Cache identity must include the scope and the requested count, or
         # sibling variables collide and __x__/__2$$x__ swap values.
         if scope_override is None and count == 1:
@@ -575,8 +793,13 @@ class TagSelector(TagSelectorBase):
                 reason = f'Wildcard "{tag_key}" could not be read: {info["error"]}'
             elif info.get('empty_match'):
                 reason = f'Wildcard "{tag_key}" contains no usable candidates (check blank/comment lines or YAML Prompts).'
+            elif info.get('pattern'):
+                reason = f'Wildcard pattern "{tag_key}" matches no wildcard files.'
             else:
                 reason = f'Wildcard "{tag_key}" could not be found in the configured wildcard folders.'
+                close = difflib.get_close_matches(tag_key.lower(), self.tag_loader.catalog_keys, n=3, cutoff=0.7)
+                if close:
+                    reason += ' Did you mean ' + ', '.join(f'__{name}__' for name in close) + '?'
             if reason not in self.diagnostics:
                 self.diagnostics.append(reason)
             logging.warning(f"[UmiAI Lite] {reason}")
@@ -769,10 +992,19 @@ class TagSelector(TagSelectorBase):
         seen_matches = set()
         debug_count = 0
         total_entries_checked = 0
+        # The index lists an entry once under each of its tags, and it used to
+        # be evaluated once per tag. The first visit decides it: a match adds
+        # all of its prompts there and then, so later visits could only ever
+        # re-add duplicates. The walk order, and with it which entry a given
+        # seed picks, is unchanged.
+        visited = set()
         for tag_lower, entry_list in GLOBAL_INDEX_LITE['entries'].items():
             total_entries_checked += len(entry_list)
             for entry_info in entry_list:
                 entry_data = entry_info['data']
+                if id(entry_data) in visited:
+                    continue
+                visited.add(id(entry_data))
                 entry_tags = yaml_text_list(entry_data, 'Tags')
                 tag_dict = {t.lower(): True for t in entry_tags}
 
@@ -912,7 +1144,10 @@ class TagReplacer(TagReplacerBase):
                     if scope_key.startswith('@') and ':' in scope_key:
                         scope_key = scope_key[1:].split(':', 1)[0].strip()
                     rng = self.tag_selector.get_rng(scope_key)
-                    count = rng.randint(spec.count_min, spec.count_max)
+                    # "3-1$$" means the same as "1-3$$". randint() rejects a
+                    # reversed range, and its message used to land in the prompt.
+                    count_low, count_high = sorted((spec.count_min, spec.count_max))
+                    count = rng.randint(count_low, count_high)
                     result = self.tag_selector.select(spec.key, count, sequential=spec.sequential)
                 elif spec.kind == "prompt_file":
                     file_content = self.tag_selector.tag_loader.load_prompt_file(spec.key)
@@ -928,10 +1163,32 @@ class TagReplacer(TagReplacerBase):
 
         wildcard_specs = parse_wildcard_specs(text)
         if wildcard_specs:
+            lora_spans = find_lora_spans(text)
+
+            def _is_lora_file_name_text(spec):
+                # LoRA files are often named like "style__v2__final". Inside a
+                # <lora:...> tag, "__x__" is a wildcard only when x names one
+                # (so <lora:__pick__:0.8> and <lora:name__weights__> still
+                # roll); otherwise it is part of the file name and replacing
+                # it with an error marker would destroy the tag.
+                if spec.kind not in ("simple", "range", "file_logic") or spec.fallback:
+                    return False
+                if not any(span.start <= spec.span.start and spec.span.end <= span.end for span in lora_spans):
+                    return False
+                has_wildcard = getattr(self.tag_selector.tag_loader, 'has_wildcard', None)
+                return has_wildcard is not None and not has_wildcard(spec.key)
+
             parts = []
             cursor = 0
             for spec in wildcard_specs:
                 if spec.span.start < cursor:
+                    continue
+                if wildcard_name_has_choice(spec.span.content):
+                    # __{hair|eye}_color__: leave it for the choice pass, which
+                    # runs next; the finished name resolves on the following
+                    # expansion pass.
+                    continue
+                if lora_spans and _is_lora_file_name_text(spec):
                     continue
                 parts.append(text[cursor:spec.span.start])
                 parts.append(_resolve_wildcard_spec(spec))
@@ -1119,14 +1376,23 @@ class LoRAHandler(LoRAHandlerBase):
         lora_path = folder_paths.get_full_path("loras", lora_name)
 
         if lora_path is None:
-            all_loras = folder_paths.get_filename_list("loras")
-            for lora_file in all_loras:
-                lora_base = os.path.splitext(os.path.basename(lora_file))[0]
-                if lora_base.lower() == lora_name.lower():
+            # Accepted spellings: the bare file stem, or the path below the
+            # loras folder without its extension (<lora:Qwen/name:1>), in
+            # either slash direction and any case.
+            wanted = lora_name.replace("\\", "/").lower()
+            for lora_file in folder_paths.get_filename_list("loras"):
+                relative = os.path.splitext(lora_file.replace("\\", "/"))[0].lower()
+                if wanted in (relative, relative.rsplit("/", 1)[-1]):
                     lora_path = folder_paths.get_full_path("loras", lora_file)
                     break
 
         return lora_path
+
+    def _similar_lora_names(self, lora_name):
+        stems = {os.path.splitext(os.path.basename(name))[0] for name in folder_paths.get_filename_list("loras")}
+        lowered = {stem.lower(): stem for stem in stems}
+        wanted = os.path.splitext(os.path.basename(lora_name.replace("\\", "/")))[0].lower()
+        return [lowered[name] for name in difflib.get_close_matches(wanted, lowered, n=3, cutoff=0.6)]
 
     def _lora_weights_cache_key(self, lora_path):
         try:
@@ -1169,9 +1435,51 @@ class LoRAHandler(LoRAHandlerBase):
         except Exception:
             return None
 
+    def _saved_activation_tags(self, lora_path):
+        """Activation tags saved for this LoRA in the LoRA Browser, if any.
+
+        The browser stores them in lora_overrides.json, keyed by the path
+        below the LoRA folder. They were shown on the card and used by Insert,
+        but never read here, so the node went on appending the sidecar's words
+        whatever the user had saved.
+        """
+        overrides = _load_lora_browser_overrides()
+        if not overrides:
+            return None
+
+        def normalize(name):
+            return os.path.splitext(str(name).replace("\\", "/").strip().strip("/"))[0].lower()
+
+        wanted = set()
+        try:
+            roots = folder_paths.get_folder_paths("loras") or []
+        except Exception:
+            roots = []
+        real_path = os.path.realpath(lora_path)
+        for root in roots:
+            try:
+                relative = os.path.relpath(real_path, os.path.realpath(root))
+            except ValueError:
+                continue
+            if not relative.startswith(".."):
+                wanted.add(normalize(relative))
+        if not wanted:
+            return None
+        for key, override in overrides.items():
+            if normalize(key) in wanted and isinstance(override, dict):
+                tags = override.get("activation_tags")
+                if isinstance(tags, list):
+                    tags = [str(tag).strip() for tag in tags if str(tag).strip()]
+                    if tags:
+                        return ", ".join(tags)
+        return None
+
     def _get_override_tags(self, lora_path):
-            """Lite Version: Check for local .json or .civitai.info sidecars."""
+            """Activation tags from the LoRA Browser, else local sidecar files."""
             if not lora_path: return None
+            saved = self._saved_activation_tags(lora_path)
+            if saved:
+                return saved
             base = os.path.splitext(lora_path)[0]
             
             # Check .json (Standard) then .civitai.info (Civitai Helper)
@@ -1181,8 +1489,17 @@ class LoRAHandler(LoRAHandlerBase):
                     try:
                         with open(sidecar, 'r', encoding='utf-8-sig') as f:
                             data = json.load(f)
-                            # Look for common tag keys
-                            tags = data.get("activation text") or data.get("trainedWords") or data.get("tags")
+                            # Look for common tag keys. "trigger_words" is what
+                            # the LoRA Browser writes into its own .json.
+                            tags = data.get("activation text") or data.get("trainedWords") or data.get("trigger_words")
+                            if not tags and not any(
+                                key in data for key in ("model_version_id", "modelVersionId", "modelId", "trigger_words", "trainedWords")
+                            ):
+                                # In Civitai data "tags" are category labels
+                                # (anime, character, style), not words that
+                                # activate the LoRA, so they only count in a
+                                # hand-written sidecar.
+                                tags = data.get("tags")
                             if tags:
                                 return tags if isinstance(tags, str) else ", ".join(tags)
                     except: continue
@@ -1314,18 +1631,24 @@ class LoRAHandler(LoRAHandlerBase):
             self.load_trace.append(trace_item)
             return model, clip
 
+    def warnings(self):
+        """What went wrong with the LoRA tags of the last extract_and_load."""
+        messages = []
+        for item in self.load_trace:
+            if item.get("status") == "error":
+                messages.append(f'LoRA "{item["lora"]}" failed to load: {item.get("error", "")}')
+            elif not item.get("path"):
+                message = f'LoRA "{item["lora"]}" was not found in the loras folders.'
+                similar = self._similar_lora_names(item["lora"])
+                if similar:
+                    message += " Did you mean " + ", ".join(similar) + "?"
+                messages.append(message)
+        return messages
+
     # apply_qkv_fusion is inherited from LoRAHandlerBase.
 
     def extract_lora_tags(self, lora_name):
-        lora_path = folder_paths.get_full_path("loras", lora_name)
-
-        if lora_path is None:
-            all_loras = folder_paths.get_filename_list("loras")
-            for lora_file in all_loras:
-                lora_base = os.path.splitext(os.path.basename(lora_file))[0]
-                if lora_base.lower() == lora_name.lower():
-                    lora_path = folder_paths.get_full_path("loras", lora_file)
-                    break
+        lora_path = self._resolve_lora_path(lora_name)
 
         if lora_path is None or not lora_path.endswith('.safetensors'):
             return ""
@@ -1365,11 +1688,10 @@ def _exact_int(value):
     except (TypeError, ValueError):
         return int(float(value))
 
-
 # ==============================================================================
-# MAIN NODE CLASS (LITE VERSION)
+# MAIN NODE CLASS (MINIMAL VERSION)
 # ==============================================================================
-class UmiAIWildcardNodeLite:
+class UmiAIWildcardNodeMini:
     @classmethod
     def INPUT_TYPES(s):
         inputs = {
@@ -1377,69 +1699,12 @@ class UmiAIWildcardNodeLite:
                 "text": ("STRING", {"multiline": True, "dynamicPrompts": False, "tooltip": "Prompt using UmiAI syntax: __wildcards__, {a|b} choices, $variables, [if ...] conditionals, [neg: ...] negatives, <lora:...> tags. See SYNTAX.md."}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "tooltip": "Same seed, template, wildcard files and settings reproduce the same expansion. Use the seed control's increment/randomize mode for new rolls; __~name__ cycles by seed."}),
             },
-            "optional": {
-                # Standard Connections
-                "model": ("MODEL", {"tooltip": "Connect to load inline <lora:...> tags into the model."}),
-                "clip": ("CLIP", {"tooltip": "Connect together with model to load inline <lora:...> tags."}),
-
-                # Basic Settings
-                "lora_tags_behavior": (["Append to Prompt", "Disabled", "Prepend to Prompt"], {"default": "Append to Prompt", "tooltip": "Where to inject LoRA trigger/activation tags into the prompt."}),
-                "lora_cache_limit": ("INT", {"default": 5, "min": 0, "max": 50, "step": 1, "tooltip": "How many loaded LoRA weight sets to keep cached in RAM. 0 disables caching."}),
-                "width": ("INT", {"default": 1024, "min": 64, "max": 8192, "tooltip": "Default width output. Overridden by @@width=...@@ in the prompt."}),
-                "height": ("INT", {"default": 1024, "min": 64, "max": 8192, "tooltip": "Default height output. Overridden by @@height=...@@ in the prompt."}),
-                "input_negative": ("STRING", {"multiline": True, "forceInput": True, "tooltip": "Optional incoming negative prompt. Wildcards/variables are expanded; extracted negatives are appended to it."}),
-            }
         }
-
-        # Add bypass phrases for conditional bypass nodes
-        inputs["optional"]["bypass_phrase"] = ("STRING", {"default": "", "multiline": False, "hidden": True})
-        inputs["optional"]["bypass_phrases"] = ("STRING", {"default": "", "multiline": False, "placeholder": "simple, test, auto", "tooltip": "Comma-separated phrases matched as whole words, ignoring case, against the processed prompt. Results come out of bypass_matches for Umi Bypass nodes."})
-
-        inputs["optional"]["prompt_profile"] = (list_prompt_profiles(), {"default": "None", "tooltip": "Model-family defaults and lint rules from prompt_profiles.yaml."})
-        inputs["optional"]["prompt_preset"] = (["none"] + list_prompt_presets(), {"default": "none", "tooltip": "Named prompt fragment from prompt_presets.yaml applied to this prompt."})
-        inputs["optional"]["preset_placement"] = (["append", "prepend", "replace"], {"default": "append", "tooltip": "How the selected preset combines with the prompt text."})
-        inputs["optional"]["section_order"] = ("STRING", {"default": "", "multiline": False, "placeholder": "quality, character, style, scene", "tooltip": "Comma-separated order for [section:name] blocks in the prompt."})
-        inputs["optional"]["dry_run"] = ("BOOLEAN", {"default": False, "tooltip": "Expand the prompt and report LoRA info without actually loading LoRAs."})
-        if get_anima_extension() is not None:
-            inputs["optional"]["anima_prompt_mode"] = (
-                ["off", "ordered tags", "cohesive prompt"],
-                {
-                    "default": "off",
-                    "tooltip": (
-                        "After wildcard expansion, optionally order Anima tags or compose "
-                        "the resolved fragments into deterministic visual sentences."
-                    ),
-                },
-            )
-            inputs["optional"]["anima_artist_mode"] = (
-                ["keep in prompt", "split for artist mixer"],
-                {
-                    "default": "keep in prompt",
-                    "tooltip": (
-                        "Split @artist fragments into the artist_chain output for "
-                        "Anima Artist Mixer, preventing artist interference in the base prompt."
-                    ),
-                },
-            )
-
-
-        # Pin carriers for the frozen-reuse path. These MUST stay last.
-        # ComfyUI serialises widget values as a positional array, so adding an
-        # input anywhere above shifts every later value in every saved
-        # workflow. That is exactly how dry_run's False once arrived as
-        # _frozen_text and anima_artist_mode's string arrived as _frozen_seed.
-        inputs["optional"]["_frozen_text"] = ("STRING", {"default": "", "multiline": True, "tooltip": "Set by the node's Pin button. When present, this exact expansion is reused instead of rolling."})
-        inputs["optional"]["_frozen_negative"] = ("STRING", {"default": "", "multiline": True, "tooltip": "Negative half of a pinned roll."})
-        # Deliberately STRING, not INT: a workflow saved against an older or
-        # mis-ordered definition can carry anything in this slot, and a strict
-        # type makes the frontend refuse to queue the graph at all. Accepting
-        # anything and coercing server-side turns a hard block into a no-op.
-        inputs["optional"]["_frozen_seed"] = ("STRING", {"default": "", "multiline": False, "tooltip": "Seed captured with a pinned roll. Empty means nothing is pinned."})
 
         return inputs
 
-    RETURN_TYPES = ("MODEL", "CLIP", "STRING", "STRING", "INT", "INT", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("model", "clip", "text", "negative_text", "width", "height", "lora_info", "input_text", "input_negative", "bypass_matches", "explain_json", "prompt_diff", "artist_chain")
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("text", "negative_text")
     FUNCTION = "process"
     CATEGORY = "UmiAI"
     COLOR = "#47325e"
@@ -1449,72 +1714,12 @@ class UmiAIWildcardNodeLite:
         watched = {
             "text": text,
             "seed": seed,
-            "width": kwargs.get("width"),
-            "height": kwargs.get("height"),
-            "input_negative": kwargs.get("input_negative"),
-            "lora_tags_behavior": kwargs.get("lora_tags_behavior"),
-            "lora_cache_limit": kwargs.get("lora_cache_limit"),
-            "bypass_phrase": kwargs.get("bypass_phrase"),
-            "bypass_phrases": kwargs.get("bypass_phrases"),
-            "prompt_profile": kwargs.get("prompt_profile"),
-            "prompt_preset": kwargs.get("prompt_preset"),
-            "preset_placement": kwargs.get("preset_placement"),
-            "section_order": kwargs.get("section_order"),
-            "dry_run": kwargs.get("dry_run"),
-            "anima_prompt_mode": kwargs.get("anima_prompt_mode"),
-            "anima_artist_mode": kwargs.get("anima_artist_mode"),
-            "settings": {k: UMI_SETTINGS.get(k) for k in sorted(UMI_SETTINGS)},
         }
         watched["wildcards"] = scan_wildcard_files(get_all_wildcard_paths())
         # ComfyUI keeps this value per node; the file listing alone can be
         # hundreds of KiB for a large collection.
         return hashlib.sha256(json.dumps(watched, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
 
-    def extract_settings(self, text):
-        settings = {'width': -1, 'height': -1}
-        spans = find_settings_spans(text)
-        for span in spans:
-            for key, val in parse_key_value_csv(span.content).items():
-                try:
-                    if key == 'width':
-                        settings['width'] = int(val)
-                    if key == 'height':
-                        settings['height'] = int(val)
-                except ValueError:
-                    pass
-        text = remove_spans(text, spans)
-        text = re.sub(r'[ \t]+', ' ', text)
-        text = re.sub(r'\s+([,])', r'\1', text)
-        return text.strip(), settings
-
-    def _clamp_dimension(self, value):
-        """Hold @@width=...@@ to the same 64-8192 range the widgets enforce.
-
-        An out-of-range value used to pass straight through to the sampler,
-        where 99999 is not a slow generation but an allocation failure.
-        """
-        try:
-            value = int(value)
-        except (TypeError, ValueError):
-            return 1024
-        return max(64, min(8192, value))
-
-    def _match_bypass(self, prompt, bypass_phrase="", bypass_phrases=""):
-        # Matched without regard to case. "SIMPLE portrait" not matching the
-        # phrase "simple" reads as the feature being broken, and a prompt's
-        # capitalisation is usually incidental. Whole words only, so "cat"
-        # does not match "category".
-        haystack = str(prompt or "")
-
-        def found(phrase):
-            return re.search(r'(?<!\w)' + re.escape(phrase) + r'(?!\w)', haystack, re.IGNORECASE) is not None
-
-        bypass_matched = bool(bypass_phrase) and found(str(bypass_phrase))
-        bypass_list = []
-        if bypass_phrases:
-            phrases = [p.strip() for p in str(bypass_phrases).split(",") if p.strip()]
-            bypass_list = [found(phrase) for phrase in phrases]
-        return bypass_matched, bypass_list, json.dumps(bypass_list)
 
     def get_val(self, kwargs, key, default, value_type=None):
         val = kwargs.get(key, default)
@@ -1773,7 +1978,6 @@ class UmiAIWildcardNodeLite:
 
             # Matched before LoRA extraction, as an unpinned run does, so pinning
             # a roll cannot flip a downstream bypass.
-            bypass_matched, bypass_list, bypass_matches = self._match_bypass(prompt, bypass_phrase, bypass_phrases)
 
             # Still need to extract LoRAs from the frozen prompt
             lora_handler = LoRAHandler()
@@ -1828,6 +2032,657 @@ class UmiAIWildcardNodeLite:
                     })
                 except Exception:
                     pass
+
+            # Return immediately with frozen values
+            umi_debug_print(f"[UmiAI Lite] Returning frozen prompt (bypass_matched={bypass_matched})")
+            return (final_model, final_clip, prompt, final_negative, final_width, final_height, lora_info, frozen_text, frozen_negative or "", bypass_matches, explain_json, prompt_diff, artist_chain)
+
+        text = self.get_val(kwargs, "text", "", str)
+        seed = self.get_val(kwargs, "seed", 0, int)
+        original_text = text
+        auto_clean = UMI_SETTINGS.get('auto_clean', True)
+        error_lint = UMI_SETTINGS.get('error_lint', False)
+        use_folder_paths = UMI_SETTINGS.get('use_folder_paths', False)
+        input_negative = self.get_val(kwargs, "input_negative", "", str)
+        original_negative = input_negative
+        prompt_profile = self.get_val(kwargs, "prompt_profile", "None", str)
+        prompt_preset = self.get_val(kwargs, "prompt_preset", "none", str)
+        preset_placement = self.get_val(kwargs, "preset_placement", "append", str)
+        section_order = self.get_val(kwargs, "section_order", "", str)
+        dry_run = bool(kwargs.get("dry_run", False))
+        anima_prompt_mode = self.get_val(
+            kwargs, "anima_prompt_mode", "off", str
+        )
+        anima_artist_mode = self.get_val(
+            kwargs, "anima_artist_mode", "keep in prompt", str
+        )
+
+        umi_debug_print(f"[UmiAI Lite] Processing with: auto_clean={auto_clean}, error_lint={error_lint}")
+
+        # ============================================================
+        # CORE PROCESSING
+        # ============================================================
+
+        preset_warnings = []
+        phases = {"input": original_text}
+        text = expand_prompt_presets(text)
+        text, input_negative, preset_warnings = apply_prompt_preset(text, input_negative, prompt_preset, preset_placement)
+        phases["after_presets"] = text
+
+        # Recompose named sections before normal wildcard processing.
+        text, section_info = apply_prompt_sections(text, section_order)
+        phases["after_sections"] = text
+
+        boundary_warnings = lint_prompt_join_boundaries(text)
+        # Strip comments: // toggles comment mode until newline or another //
+        text = strip_prompt_comments(text)
+        phases["after_comments"] = text
+
+        options = {
+            'verbose': False,
+            'seed': seed,
+            'use_folder_paths': use_folder_paths,
+            'rng_streams': UMI_SETTINGS.get('rng_streams', False),
+        }
+
+        all_wildcard_paths = get_all_wildcard_paths()
+        tag_loader = TagLoader(all_wildcard_paths, options)
+
+        lora_handler = LoRAHandler()
+
+        expanded = self._expand_prompt_core(
+            text,
+            tag_loader,
+            options,
+            seed,
+            error_lint=error_lint,
+            auto_clean=auto_clean,
+        )
+        prompt = expanded["prompt"]
+        phases["after_core_expansion"] = prompt
+        iterations = expanded["iterations"]
+        neg_gen = expanded["negative_generator"]
+        tag_selector = expanded["tag_selector"]
+        variable_replacer = expanded["variable_replacer"]
+
+        negative_warnings = []
+        input_negative = self._process_negative_input(
+            input_negative,
+            tag_loader,
+            options,
+            seed,
+            variable_replacer.variables,
+            warnings=negative_warnings,
+        )
+
+        if prompt_profile != "None":
+            # Profile warnings are computed once below via lint_prompt_profile,
+            # after negatives and LoRA info are final.
+            prompt, input_negative, _, prompt_profile = apply_named_prompt_profile(prompt_profile, prompt, input_negative)
+        phases["after_profile"] = prompt
+
+        anima_extension = get_anima_extension()
+        artist_chain = ""
+        anima_composition = {}
+        if anima_extension is not None:
+            prompt, artist_chain, anima_composition = anima_extension.compose_wildcard_prompt(
+                prompt,
+                wildcard_trace=getattr(tag_selector, "wildcard_trace", []),
+                mode=anima_prompt_mode,
+                artist_mode=anima_artist_mode,
+            )
+        phases["after_anima_composition"] = prompt
+
+        # Generated terms already in the incoming negative (typed or from a
+        # profile) are dropped; the incoming text itself is kept verbatim.
+        existing_negatives = {term.lower() for term in _split_prompt_tags(input_negative)}
+        generated_negatives = ", ".join(
+            term for term in _dedupe_keep_order(_split_prompt_tags(neg_gen.get_negative_string()))
+            if term.lower() not in existing_negatives
+        )
+        final_negative = input_negative
+        if generated_negatives:
+            final_negative = f"{final_negative}, {generated_negatives}" if final_negative else generated_negatives
+        if final_negative:
+            final_negative = re.sub(r',\s*,', ',', final_negative).strip()
+
+        profile_warnings = lint_prompt_profile(prompt_profile, prompt, final_negative) ## MINI ##
+        expansion_warnings = expanded.get("warnings", [])
+        all_warnings = list(dict.fromkeys(boundary_warnings + preset_warnings + profile_warnings + expansion_warnings + negative_warnings))
+
+        if UMI_SETTINGS.get("persist_prompt_history", False):
+            log_prompt_to_history(prompt, final_negative, seed)
+
+        return (prompt, final_negative) ## MINI ## 
+
+# ==============================================================================
+# MAIN NODE CLASS (LITE VERSION)
+# ==============================================================================
+class UmiAIWildcardNodeLite:
+    @classmethod
+    def INPUT_TYPES(s):
+        inputs = {
+            "required": {
+                "text": ("STRING", {"multiline": True, "dynamicPrompts": False, "tooltip": "Prompt using UmiAI syntax: __wildcards__, {a|b} choices, $variables, [if ...] conditionals, [neg: ...] negatives, <lora:...> tags. See SYNTAX.md."}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "tooltip": "Same seed, template, wildcard files and settings reproduce the same expansion. Use the seed control's increment/randomize mode for new rolls; __~name__ cycles by seed."}),
+            },
+            "optional": {
+                # Standard Connections
+                "model": ("MODEL", {"tooltip": "Connect to load inline <lora:...> tags into the model."}),
+                "clip": ("CLIP", {"tooltip": "Connect together with model to load inline <lora:...> tags."}),
+
+                # Basic Settings
+                "lora_tags_behavior": (["Append to Prompt", "Disabled", "Prepend to Prompt"], {"default": "Append to Prompt", "tooltip": "Where to inject LoRA trigger/activation tags into the prompt."}),
+                "lora_cache_limit": ("INT", {"default": 5, "min": 0, "max": 50, "step": 1, "tooltip": "How many loaded LoRA weight sets to keep cached in RAM. 0 disables caching."}),
+                "width": ("INT", {"default": 1024, "min": 64, "max": 8192, "tooltip": "Default width output. Overridden by @@width=...@@ in the prompt."}),
+                "height": ("INT", {"default": 1024, "min": 64, "max": 8192, "tooltip": "Default height output. Overridden by @@height=...@@ in the prompt."}),
+                "input_negative": ("STRING", {"multiline": True, "forceInput": True, "tooltip": "Optional incoming negative prompt. Wildcards/variables are expanded; extracted negatives are appended to it."}),
+            }
+        }
+
+        # Add bypass phrases for conditional bypass nodes
+        inputs["optional"]["bypass_phrase"] = ("STRING", {"default": "", "multiline": False, "hidden": True})
+        inputs["optional"]["bypass_phrases"] = ("STRING", {"default": "", "multiline": False, "placeholder": "simple, test, auto", "tooltip": "Comma-separated phrases matched as whole words, ignoring case, against the processed prompt. Results come out of bypass_matches for Umi Bypass nodes."})
+
+        inputs["optional"]["prompt_profile"] = (list_prompt_profiles(), {"default": "None", "tooltip": "Model-family defaults and lint rules from prompt_profiles.yaml."})
+        inputs["optional"]["prompt_preset"] = (["none"] + list_prompt_presets(), {"default": "none", "tooltip": "Named prompt fragment from prompt_presets.yaml applied to this prompt."})
+        inputs["optional"]["preset_placement"] = (["append", "prepend", "replace"], {"default": "append", "tooltip": "How the selected preset combines with the prompt text."})
+        inputs["optional"]["section_order"] = ("STRING", {"default": "", "multiline": False, "placeholder": "quality, character, style, scene", "tooltip": "Comma-separated order for [section:name] blocks in the prompt."})
+        inputs["optional"]["dry_run"] = ("BOOLEAN", {"default": False, "tooltip": "Expand the prompt and report LoRA info without actually loading LoRAs."})
+        if get_anima_extension() is not None:
+            inputs["optional"]["anima_prompt_mode"] = (
+                ["off", "ordered tags", "cohesive prompt"],
+                {
+                    "default": "off",
+                    "tooltip": (
+                        "After wildcard expansion, optionally order Anima tags or compose "
+                        "the resolved fragments into deterministic visual sentences."
+                    ),
+                },
+            )
+            inputs["optional"]["anima_artist_mode"] = (
+                ["keep in prompt", "split for artist mixer"],
+                {
+                    "default": "keep in prompt",
+                    "tooltip": (
+                        "Split @artist fragments into the artist_chain output for "
+                        "Anima Artist Mixer, preventing artist interference in the base prompt."
+                    ),
+                },
+            )
+
+
+        # Pin carriers for the frozen-reuse path. These MUST stay last.
+        # ComfyUI serialises widget values as a positional array, so adding an
+        # input anywhere above shifts every later value in every saved
+        # workflow. That is exactly how dry_run's False once arrived as
+        # _frozen_text and anima_artist_mode's string arrived as _frozen_seed.
+        inputs["optional"]["_frozen_text"] = ("STRING", {"default": "", "multiline": True, "tooltip": "Set by the node's Pin button. When present, this exact expansion is reused instead of rolling."})
+        inputs["optional"]["_frozen_negative"] = ("STRING", {"default": "", "multiline": True, "tooltip": "Negative half of a pinned roll."})
+        # Deliberately STRING, not INT: a workflow saved against an older or
+        # mis-ordered definition can carry anything in this slot, and a strict
+        # type makes the frontend refuse to queue the graph at all. Accepting
+        # anything and coercing server-side turns a hard block into a no-op.
+        inputs["optional"]["_frozen_seed"] = ("STRING", {"default": "", "multiline": False, "tooltip": "Seed captured with a pinned roll. Empty means nothing is pinned."})
+
+        return inputs
+
+    RETURN_TYPES = ("MODEL", "CLIP", "STRING", "STRING", "INT", "INT", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("model", "clip", "text", "negative_text", "width", "height", "lora_info", "input_text", "input_negative", "bypass_matches", "explain_json", "prompt_diff", "artist_chain")
+    FUNCTION = "execute"
+    CATEGORY = "UmiAI"
+    COLOR = "#47325e"
+
+    def execute(self, **kwargs):
+        """process() plus the resolved prompt and warnings for the node's own display."""
+        out = self.process(**kwargs)
+        explain = json.loads(out[10])
+        ui = {
+            "umi_text": [out[2]],
+            "umi_negative": [out[3]],
+            "umi_seed": [str(explain["seed"])],
+            # Before LoRA extraction, so locking a finished run keeps its LoRAs.
+            "umi_frozen": [explain["processed_prompt_before_lora"]],
+            "umi_warnings": explain["warnings"],
+        }
+        return {"ui": ui, "result": out}
+
+    @classmethod
+    def IS_CHANGED(cls, text, seed, **kwargs):
+        watched = {
+            "text": text,
+            "seed": seed,
+            "width": kwargs.get("width"),
+            "height": kwargs.get("height"),
+            "input_negative": kwargs.get("input_negative"),
+            "lora_tags_behavior": kwargs.get("lora_tags_behavior"),
+            "lora_cache_limit": kwargs.get("lora_cache_limit"),
+            "bypass_phrase": kwargs.get("bypass_phrase"),
+            "bypass_phrases": kwargs.get("bypass_phrases"),
+            "prompt_profile": kwargs.get("prompt_profile"),
+            "prompt_preset": kwargs.get("prompt_preset"),
+            "preset_placement": kwargs.get("preset_placement"),
+            "section_order": kwargs.get("section_order"),
+            "dry_run": kwargs.get("dry_run"),
+            "anima_prompt_mode": kwargs.get("anima_prompt_mode"),
+            "anima_artist_mode": kwargs.get("anima_artist_mode"),
+            "settings": {k: UMI_SETTINGS.get(k) for k in sorted(UMI_SETTINGS)},
+        }
+        watched["wildcards"] = scan_wildcard_files(get_all_wildcard_paths())
+        # ComfyUI keeps this value per node; the file listing alone can be
+        # hundreds of KiB for a large collection.
+        return hashlib.sha256(json.dumps(watched, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+
+    def extract_settings(self, text):
+        settings = {'width': -1, 'height': -1}
+        spans = find_settings_spans(text)
+        for span in spans:
+            for key, val in parse_key_value_csv(span.content).items():
+                try:
+                    if key == 'width':
+                        settings['width'] = int(val)
+                    if key == 'height':
+                        settings['height'] = int(val)
+                except ValueError:
+                    pass
+        text = remove_spans(text, spans)
+        text = re.sub(r'[ \t]+', ' ', text)
+        text = re.sub(r'\s+([,])', r'\1', text)
+        return text.strip(), settings
+
+    def _clamp_dimension(self, value):
+        """Hold @@width=...@@ to the same 64-8192 range the widgets enforce.
+
+        An out-of-range value used to pass straight through to the sampler,
+        where 99999 is not a slow generation but an allocation failure.
+        """
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            return 1024
+        return max(64, min(8192, value))
+
+    def _match_bypass(self, prompt, bypass_phrase="", bypass_phrases=""):
+        # Matched without regard to case. "SIMPLE portrait" not matching the
+        # phrase "simple" reads as the feature being broken, and a prompt's
+        # capitalisation is usually incidental. Whole words only, so "cat"
+        # does not match "category".
+        haystack = str(prompt or "")
+
+        def found(phrase):
+            return re.search(r'(?<!\w)' + re.escape(phrase) + r'(?!\w)', haystack, re.IGNORECASE) is not None
+
+        bypass_matched = bool(bypass_phrase) and found(str(bypass_phrase))
+        bypass_list = []
+        if bypass_phrases:
+            phrases = [p.strip() for p in str(bypass_phrases).split(",") if p.strip()]
+            bypass_list = [found(phrase) for phrase in phrases]
+        return bypass_matched, bypass_list, json.dumps(bypass_list)
+
+    def get_val(self, kwargs, key, default, value_type=None):
+        val = kwargs.get(key, default)
+
+        if val is None:
+            return default
+
+        if value_type:
+            try:
+                if value_type == int:
+                    return _exact_int(val)
+                if value_type == float:
+                    return float(val)
+                if value_type == str:
+                    return str(val)
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        return val
+
+    def clean_prompt(self, text):
+        """Clean prompt: remove extra commas/spaces, fix BREAK formatting.
+        
+        - Removes multiple consecutive commas
+        - Removes extra spaces
+        - Removes commas before and after BREAK
+        - Ensures one space before and after BREAK
+        """
+        if not text:
+            return ""
+
+        def _clean_segment(segment):
+            segment = re.sub(r'\s+', ' ', segment)
+            segment = re.sub(r'(?:\s*,\s*)+', ', ', segment)
+            segment = segment.strip(' ,')
+            segment = re.sub(r'\s+', ' ', segment).strip()
+            return segment
+
+        # BREAK is a keyword only in capitals, as it is everywhere else that
+        # understands it. Matching it in any case rewrote ordinary words:
+        # "waves break on the shore" became "waves BREAK on the shore".
+        parts = re.split(r'\s*[,\.]*\s*\bBREAK\b\s*[,\.]*\s*', text)
+        cleaned_parts = [p for p in (_clean_segment(part) for part in parts) if p]
+
+        if not cleaned_parts:
+            return ""
+
+        return " BREAK ".join(cleaned_parts)
+
+    def format_prompt(self, text, auto_clean=None):
+        if auto_clean is None:
+            auto_clean = UMI_SETTINGS.get('auto_clean', True)
+        def format_segment(segment):
+            if auto_clean:
+                return self.clean_prompt(segment)
+            return re.sub(r'\s+', ' ', re.sub(r',\s*,', ',', segment)).strip().strip(',')
+        if UMI_SETTINGS.get('preserve_newlines', False):
+            return '\n'.join(format_segment(line) for line in text.replace('\r\n', '\n').replace('\r', '\n').split('\n')).strip()
+        return format_segment(text)
+
+    def _expand_prompt_core(self, text, tag_loader, options, seed, error_lint=False,
+                            auto_clean=True, base_variables=None):
+        tag_selector = TagSelector(tag_loader, options)
+        neg_gen = NegativePromptGenerator()
+        tag_replacer = TagReplacer(tag_selector)
+        dynamic_replacer = DynamicPromptReplacer(seed)
+        conditional_replacer = ConditionalReplacer()
+        variable_replacer = VariableReplacer()
+
+        globals_dict = tag_loader.load_globals()
+        variable_replacer.load_globals(globals_dict)
+        if base_variables:
+            variable_replacer.variables.update(base_variables)
+        tag_selector.update_variables(variable_replacer.variables)
+
+        if error_lint:
+            variable_replacer.variables['fail_fast'] = '1'
+            variable_replacer.variables['failfast'] = '1'
+            tag_selector.variables['fail_fast'] = '1'
+            tag_selector.variables['failfast'] = '1'
+
+        prompt, iterations, core_warnings = self._expand_loop(
+            text, tag_loader, tag_selector, tag_replacer, dynamic_replacer,
+            conditional_replacer, variable_replacer,
+        )
+
+        additions = tag_selector.get_prefixes_and_suffixes()
+        # An entry picked twice (by name and by tag, or from two wildcards)
+        # used to inject its Prefix/Suffix once per pick: "masterpiece,
+        # masterpiece, ...". Negatives were already de-duplicated.
+        prefixes = _dedupe_keep_order(additions['prefixes'])
+        suffixes = _dedupe_keep_order(additions['suffixes'])
+        if prefixes:
+            prompt = ", ".join(prefixes) + ", " + prompt
+        if suffixes:
+            prompt = prompt + ", " + ", ".join(suffixes)
+
+        if additions['neg_prefixes']:
+            neg_gen.add_list(additions['neg_prefixes'])
+        if additions['neg_suffixes']:
+            neg_gen.add_list(additions['neg_suffixes'])
+        if tag_selector.scoped_negatives:
+            neg_gen.add_list(tag_selector.scoped_negatives)
+
+        prompt = neg_gen.strip_negative_tags(prompt, variable_replacer.variables)
+
+        prompt = self.format_prompt(prompt, auto_clean)
+
+        if tag_selector.is_trace_enabled():
+            prompt = append_trace_summary(prompt, variable_replacer.variables)
+        if tag_selector.is_debug_enabled():
+            prompt = append_debug_summary(prompt, variable_replacer.variables)
+
+
+        return {
+            "prompt": prompt,
+            "iterations": iterations,
+            "warnings": list(dict.fromkeys(core_warnings + tag_selector.diagnostics)),
+            "negative_generator": neg_gen,
+            "tag_selector": tag_selector,
+            "variable_replacer": variable_replacer,
+        }
+
+    def _expand_loop(self, prompt, tag_loader, tag_selector, tag_replacer, dynamic_replacer,
+                     conditional_replacer, variable_replacer):
+        """Expand until the text stops changing. Returns (prompt, iterations, warnings)."""
+        warnings = []
+        previous_prompt = ""
+        iterations = 0
+        prompt_history = []
+        tag_selector.clear_seeded_values()
+        conditional_replacer.set_value_replacers(tag_replacer, dynamic_replacer)
+
+        iteration_limit = _processing_limit('max_expansion_iterations', 50, 1, 200)
+        while previous_prompt != prompt and iterations < iteration_limit:
+            _check_prompt_size(prompt)
+            if prompt in prompt_history:
+                warnings.append(
+                    f"Cycle detected during prompt expansion; stopped early near: {prompt[:80]}"
+                )
+                logging.warning(f"[UmiAI Lite] Cycle detected in prompt expansion; stopped near: {prompt[:100]}")
+                break
+
+            prompt_history.append(prompt)
+            previous_prompt = prompt
+            prompt = expand_prompt_files(prompt, tag_loader)
+            prompt = variable_replacer.store_variables(prompt, tag_replacer, dynamic_replacer)
+            tag_selector.update_variables(variable_replacer.variables)
+            prompt = variable_replacer.replace_variables(prompt)
+
+            masked_prompt, if_blocks = conditional_replacer.mask_conditionals(prompt)
+            masked_prompt = CharacterReplacer.replace(masked_prompt)
+            masked_prompt = tag_replacer.replace(masked_prompt)
+            masked_prompt = dynamic_replacer.replace(masked_prompt)
+
+            prompt = conditional_replacer.unmask_conditionals(masked_prompt, if_blocks)
+            prompt = conditional_replacer.replace(prompt, variable_replacer.variables)
+            # $@name worked only inside a conditional branch; at top level the
+            # assignment was left in the prompt as literal text. Applied after
+            # conditionals so a branch that was not taken cannot leak its
+            # locals out.
+            prompt = conditional_replacer.apply_local_vars(prompt, variable_replacer.variables)
+            prompt = variable_replacer.store_variables(prompt, tag_replacer, dynamic_replacer)
+            tag_selector.update_variables(variable_replacer.variables)
+            prompt = variable_replacer.replace_variables(prompt)
+            iterations += 1
+            _check_prompt_size(prompt)
+
+        if iterations >= iteration_limit and previous_prompt != prompt:
+            warnings.append(
+                f"Reached maximum prompt expansion iterations ({iteration_limit}); possible recursive wildcards or variables."
+            )
+
+        # A wildcard file that refers to itself is a fixed point, not a cycle:
+        # the text stops changing, so the loop exits normally and the history
+        # check above never fires. The raw "__name__" then goes to the model
+        # verbatim with nothing said about it. Anything left at this point is
+        # unresolved, whatever the reason, so report it. A lone "__" (as in
+        # ^__^ or a LoRA file name) is not wildcard syntax.
+        checked = remove_spans(prompt, find_lora_spans(prompt))
+        unresolved = [span for span in find_wildcard_spans(checked) if not checked[:span.start].endswith("\\")]
+        if unresolved:
+            at = unresolved[0].start
+            warnings.append(
+                "Prompt still contains unresolved wildcard syntax after expansion "
+                "(a wildcard file may refer to itself, or the file may be missing). "
+                "Near: " + checked[at:at + 80]
+            )
+
+        prompt = conditional_replacer.replace(prompt, variable_replacer.variables)
+        prompt = prompt.replace(r'\__', '__').replace(r'\{', '{')
+        return prompt, iterations, warnings
+
+    def _process_negative_input(self, negative_text, tag_loader, options, seed, base_variables, warnings):
+        """Expand wildcards/variables in the negative input without affecting positive prompt state."""
+        negative_text = strip_prompt_comments(negative_text or "")
+        if not negative_text.strip():
+            return ""
+
+        neg_selector = TagSelector(tag_loader, options)
+        variable_replacer = VariableReplacer()
+        variable_replacer.variables.update(base_variables or {})
+        neg_selector.update_variables(variable_replacer.variables)
+
+        prompt, _, loop_warnings = self._expand_loop(
+            negative_text, tag_loader, neg_selector, TagReplacer(neg_selector),
+            DynamicPromptReplacer(seed), ConditionalReplacer(), variable_replacer,
+        )
+        warnings.extend(f"Negative prompt: {message}" for message in loop_warnings + neg_selector.diagnostics)
+        return self.format_prompt(prompt)
+
+    def process(self, **kwargs):
+        # [raw]...[/raw] blocks and the structure of a JSON prompt are hidden
+        # from the engine behind placeholders, then put back. Only the string
+        # values of a JSON prompt are expanded.
+        frozen = kwargs.get("_frozen_text")
+        source_key = "_frozen_text" if isinstance(frozen, str) and frozen.strip() else "text"
+        source = kwargs.get(source_key)
+        literals, as_json = [], False
+        if isinstance(source, str):
+            masked, literals, as_json = _mask_literal_text(source)
+            if literals:
+                kwargs = dict(kwargs, **{source_key: masked})
+
+        # HTTP wildcard refreshes can run independently of Comfy's execution
+        # queue. Hold one re-entrant lock for the complete expansion so a
+        # refresh can never clear an index while this node is reading it.
+        with PROMPT_CACHE_LOCK:
+            out = self._process_locked(**kwargs)
+
+        if literals:
+            out = self._restore_literals(list(out), source, literals, as_json)
+        if UMI_SETTINGS.get("persist_prompt_history", False) or UMI_SETTINGS.get("persist_run_inspector", False):
+            explain = json.loads(out[10])
+            if UMI_SETTINGS.get("persist_prompt_history", False):
+                log_prompt_to_history(out[2], out[3], explain["seed"])
+            if UMI_SETTINGS.get("persist_run_inspector", False):
+                try:
+                    _write_run_inspector_cache({
+                        "explain": explain,
+                        "prompt_diff": json.loads(out[11]),
+                        "updated_at": datetime.now().isoformat(timespec="seconds"),
+                    })
+                except OSError:
+                    pass
+        return tuple(out)
+
+    def _restore_literals(self, out, source, literals, as_json):
+        warnings = []
+        before_lora = json.loads(out[10])["processed_prompt_before_lora"]
+        if as_json:
+            rebuilt, stray = _rebuild_json_prompt(out[2], literals)
+            if rebuilt is None:
+                rebuilt = source
+                warnings.append("The JSON prompt could not be reassembled after expansion and was passed through unchanged. Keep comments, sections and shuffles inside single string values.")
+            elif stray:
+                warnings.append(f"Text outside the JSON structure was dropped: {stray[:80]}")
+            out[2] = rebuilt
+            before_lora = _rebuild_json_prompt(before_lora, literals)[0] or rebuilt
+        else:
+            out[2] = _unmask_literals(out[2], literals)
+            before_lora = _unmask_literals(before_lora, literals)
+        out[3] = _unmask_literals(out[3], literals)
+        out[7] = source
+        explain = json.loads(LITERAL_RE.sub(lambda m: json.dumps(literals[int(m.group(1))], ensure_ascii=False)[1:-1], out[10]))
+        explain["input_prompt"] = source
+        explain["processed_prompt_before_lora"] = before_lora
+        explain["final_prompt"] = explain["phases"]["final"] = out[2]
+        explain["negative_prompt"] = out[3]
+        explain["warnings"] = list(explain.get("warnings", [])) + warnings
+        out[10] = json.dumps(explain, indent=2, ensure_ascii=False, default=str)
+        out[11] = json.dumps(build_prompt_diff(source, out[2]), indent=2, ensure_ascii=False)
+        return out
+
+    def _process_locked(self, **kwargs):
+        # Check for frozen text from auto-requeue (bypass wildcard processing)
+        # Coerced rather than trusted: a positionally misaligned workflow can
+        # deliver a bool here and a string in the seed, and a crash mid-graph is
+        # a far worse outcome than ignoring an unusable pin.
+        frozen_text = kwargs.get("_frozen_text", None)
+        if not isinstance(frozen_text, str) or not frozen_text.strip():
+            frozen_text = None
+        frozen_negative = kwargs.get("_frozen_negative", None)
+        if not isinstance(frozen_negative, str):
+            frozen_negative = None
+        frozen_seed = kwargs.get("_frozen_seed", None)
+        if isinstance(frozen_seed, str) and not frozen_seed.strip():
+            frozen_seed = None
+        if frozen_seed is not None:
+            try:
+                frozen_seed = _exact_int(frozen_seed)
+            except (TypeError, ValueError, OverflowError):
+                frozen_seed = None
+
+        if frozen_text:
+            umi_debug_print("[UmiAI Lite] Using frozen prompt (skipping wildcard expansion)")
+
+            # Get basic parameters
+            model = kwargs.get("model", None)
+            clip = kwargs.get("clip", None)
+            width = self.get_val(kwargs, "width", 1024, int)
+            height = self.get_val(kwargs, "height", 1024, int)
+            lora_tags_behavior = self.get_val(kwargs, "lora_tags_behavior", "Append to Prompt", str)
+            lora_cache_limit = self.get_val(kwargs, "lora_cache_limit", 5, int)
+            bypass_phrase = kwargs.get("bypass_phrase", "")
+            bypass_phrases = kwargs.get("bypass_phrases", "")
+            anima_extension = get_anima_extension()
+            anima_artist_mode = self.get_val(kwargs, "anima_artist_mode", "keep in prompt", str)
+
+            # Use frozen values
+            prompt = frozen_text
+            final_negative = frozen_negative if frozen_negative else ""
+            seed = frozen_seed if (frozen_seed is not None and frozen_seed >= 0) else self.get_val(kwargs, "seed", 0, int)
+            artist_chain = ""
+            if anima_extension is not None:
+                split_artists = anima_artist_mode.lower().startswith("split")
+                split_prompt, artist_chain = anima_extension.split_artist_chain(prompt, remove=split_artists)
+                if split_artists:
+                    prompt = split_prompt
+
+            # Matched before LoRA extraction, as an unpinned run does, so pinning
+            # a roll cannot flip a downstream bypass.
+            bypass_matched, bypass_list, bypass_matches = self._match_bypass(prompt, bypass_phrase, bypass_phrases)
+
+            # Still need to extract LoRAs from the frozen prompt
+            lora_handler = LoRAHandler()
+            prompt_before_lora = prompt
+            prompt, final_model, final_clip, lora_info = lora_handler.extract_and_load(
+                prompt, model, clip, lora_tags_behavior, lora_cache_limit
+            )
+
+            # Extract settings
+            prompt, settings = self.extract_settings(prompt)
+            final_width = self._clamp_dimension(settings['width'] if settings['width'] > 0 else width)
+            final_height = self._clamp_dimension(settings['height'] if settings['height'] > 0 else height)
+            prompt = self.format_prompt(prompt)
+
+            prompt_diff = json.dumps(build_prompt_diff(frozen_text, prompt), indent=2, ensure_ascii=False)
+            explain = {
+                "schema_version": "umi.run_explain.v1",
+                "dry_run": False,
+                "frozen": True,
+                "seed": seed,
+                "input_prompt": frozen_text,
+                "processed_prompt_before_lora": prompt_before_lora,
+                "final_prompt": prompt,
+                "phases": {
+                    "input": frozen_text,
+                    "before_lora": prompt_before_lora,
+                    "after_lora": prompt,
+                    "final": prompt,
+                },
+                "negative_prompt": final_negative,
+                "warnings": lora_handler.warnings(),
+                "artist_chain": artist_chain,
+                "lora_info": lora_info,
+                "lora_load_trace": list(getattr(lora_handler, "load_trace", [])),
+                "bypass_matches": bypass_list,
+                "settings": {
+                    "width": final_width,
+                    "height": final_height,
+                    "auto_clean": UMI_SETTINGS.get('auto_clean', True),
+                },
+            }
+            explain_json = json.dumps(explain, indent=2, ensure_ascii=False, default=str)
 
             # Return immediately with frozen values
             umi_debug_print(f"[UmiAI Lite] Returning frozen prompt (bypass_matched={bypass_matched})")
@@ -1981,7 +2836,7 @@ class UmiAIWildcardNodeLite:
 
         profile_warnings = lint_prompt_profile(prompt_profile, prompt, final_negative, lora_info)
         expansion_warnings = expanded.get("warnings", [])
-        all_warnings = list(dict.fromkeys(boundary_warnings + preset_warnings + profile_warnings + expansion_warnings + negative_warnings))
+        all_warnings = list(dict.fromkeys(boundary_warnings + preset_warnings + profile_warnings + expansion_warnings + negative_warnings + lora_handler.warnings()))
 
         # Extract settings
         prompt, settings = self.extract_settings(prompt)
@@ -1989,9 +2844,6 @@ class UmiAIWildcardNodeLite:
         final_width = self._clamp_dimension(settings['width'] if settings['width'] > 0 else width)
         final_height = self._clamp_dimension(settings['height'] if settings['height'] > 0 else height)
         phases["final"] = prompt
-
-        if UMI_SETTINGS.get("persist_prompt_history", False):
-            log_prompt_to_history(prompt, final_negative, seed)
 
         if bypass_phrase:
             umi_debug_print(f"[Wildcard] Bypass phrase '{bypass_phrase}' {'FOUND' if bypass_matched else 'NOT FOUND'} in prompt")
@@ -2023,87 +2875,8 @@ class UmiAIWildcardNodeLite:
             "settings": {"width": final_width, "height": final_height, "auto_clean": auto_clean},
         }
         explain_json = json.dumps(explain, indent=2, ensure_ascii=False, default=str)
-        if UMI_SETTINGS.get("persist_run_inspector", False):
-            try:
-                _write_run_inspector_cache({
-                    "explain": explain,
-                    "prompt_diff": json.loads(prompt_diff),
-                    "updated_at": datetime.now().isoformat(timespec="seconds"),
-                })
-            except Exception:
-                pass
 
         return (final_model, final_clip, prompt, final_negative, final_width, final_height, lora_info, original_text, original_negative, bypass_matches, explain_json, prompt_diff, artist_chain)
-
-
-# ==============================================================================
-# PROMPT PROFILE HELPER NODE
-# ==============================================================================
-class UmiPromptProfile:
-    @classmethod
-    def INPUT_TYPES(s):
-        optional = {
-            "negative_prompt": ("STRING", {"multiline": True, "default": ""}),
-        }
-        if get_anima_extension() is not None:
-            optional["style_preset"] = ([
-                "none", "anime illustration", "clean lineart", "painterly",
-                "official art", "flat color", "high detail"
-            ], {"default": "none"})
-        return {
-            "required": {
-                "prompt": ("STRING", {"multiline": True, "dynamicPrompts": False}),
-                "profile": (list_prompt_profiles(), {"default": "None"}),
-            },
-            "optional": optional,
-        }
-
-    RETURN_TYPES = ("STRING", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("prompt", "negative_prompt", "warnings", "profile")
-    FUNCTION = "run"
-    CATEGORY = "UmiAI/prompt"
-    COLOR = "#47325e"
-
-    def run(self, prompt, profile="None", negative_prompt="", style_preset="none"):
-        prompt, negative_prompt, warnings, resolved_profile = apply_named_prompt_profile(
-            profile, prompt, negative_prompt, style_preset=style_preset
-        )
-        return (prompt, negative_prompt, "\n".join(warnings), resolved_profile)
-
-
-# ==============================================================================
-# PROMPT INSPECTOR NODE
-# ==============================================================================
-class UmiPromptInspector:
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "input_prompt": ("STRING", {"multiline": True, "dynamicPrompts": False}),
-                "processed_prompt": ("STRING", {"multiline": True, "dynamicPrompts": False}),
-                "profile": (list_prompt_profiles(), {"default": "None"}),
-            },
-            "optional": {
-                "negative_prompt": ("STRING", {"multiline": True, "default": ""}),
-                "lora_info": ("STRING", {"multiline": True, "default": ""}),
-            },
-        }
-
-    RETURN_TYPES = ("STRING", "STRING", "STRING")
-    RETURN_NAMES = ("diff_json", "lint_warnings", "sections_json")
-    FUNCTION = "run"
-    CATEGORY = "UmiAI/prompt"
-    COLOR = "#47325e"
-
-    def run(self, input_prompt, processed_prompt, profile="None", negative_prompt="", lora_info=""):
-        diff = build_prompt_diff(input_prompt, processed_prompt)
-        warnings = lint_prompt_profile(profile, processed_prompt, negative_prompt, lora_info)
-        sections = apply_prompt_sections(input_prompt, "")[1]
-        return (
-            json.dumps(diff, indent=2, ensure_ascii=False),
-            "\n".join(warnings),
-            json.dumps(sections, indent=2, ensure_ascii=False),
-        )
 
 
 # ==============================================================================
@@ -2137,34 +2910,6 @@ class UmiPromptSyntaxLint:
             "\n".join(report.get("warnings", []) + report.get("notes", [])),
             json.dumps(report, indent=2, ensure_ascii=False),
         )
-
-
-# ==============================================================================
-# PROMPT PRESET HELPER NODE
-# ==============================================================================
-class UmiPromptPreset:
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "preset": (list_prompt_presets(), {"default": list_prompt_presets()[0]}),
-                "placement": (["append", "prepend", "replace"], {"default": "append"}),
-            },
-            "optional": {
-                "prompt": ("STRING", {"multiline": True, "default": ""}),
-                "negative_prompt": ("STRING", {"multiline": True, "default": ""}),
-            },
-        }
-
-    RETURN_TYPES = ("STRING", "STRING", "STRING")
-    RETURN_NAMES = ("prompt", "negative_prompt", "notes")
-    FUNCTION = "run"
-    CATEGORY = "UmiAI/prompt"
-    COLOR = "#47325e"
-
-    def run(self, preset, placement="append", prompt="", negative_prompt=""):
-        prompt, negative_prompt, notes = apply_prompt_preset(prompt, negative_prompt, preset, placement)
-        return (prompt, negative_prompt, "\n".join(notes))
 
 
 # ==============================================================================

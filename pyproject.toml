@@ -1,0 +1,17 @@
+# Metadata for ComfyUI Manager and the Comfy Registry (`comfy node publish`).
+# Before the first publish, fill in PublisherId and the Repository URL; both
+# are empty because this checkout has no git remote configured.
+[project]
+name = "c-umi"
+description = "UmiAI Wildcard Processor for ComfyUI: seeded wildcards, choices, variables, conditionals, inline LoRAs and JSON-safe prompts, with preview, wildcard packs and MOSS/Anima prompt tools."
+version = "0.6.0"
+requires-python = ">=3.10"
+dependencies = ["pyyaml"]
+
+[project.urls]
+Repository = ""
+
+[tool.comfy]
+PublisherId = ""
+DisplayName = "C-UMI"
+Icon = ""

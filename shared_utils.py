@@ -10,6 +10,7 @@ import re
 import yaml
 import hashlib
 import difflib
+import fnmatch
 from datetime import datetime
 import time
 import folder_paths
@@ -17,9 +18,9 @@ import folder_paths
 from .prompt_extensions import get_anima_extension
 
 try:
-    from .prompt_parser import find_negative_spans, parse_conditional_specs, parse_function_specs, parse_lora_specs, parse_wildcard_specs, remove_spans, split_escaped_csv
+    from .prompt_parser import find_negative_spans, is_wildcard_pattern, parse_conditional_specs, parse_function_specs, parse_lora_specs, parse_wildcard_specs, remove_spans, split_escaped_csv, wildcard_name_has_choice
 except Exception:
-    from prompt_parser import find_negative_spans, parse_conditional_specs, parse_function_specs, parse_lora_specs, parse_wildcard_specs, remove_spans, split_escaped_csv
+    from prompt_parser import find_negative_spans, is_wildcard_pattern, parse_conditional_specs, parse_function_specs, parse_lora_specs, parse_wildcard_specs, remove_spans, split_escaped_csv, wildcard_name_has_choice
 
 # ==============================================================================
 # CONSTANTS
@@ -49,6 +50,8 @@ ANIMA_SAFETY_TAGS = {"safe", "sensitive", "nsfw", "explicit"}
 ANIMA_SUBJECT_RE = re.compile(r"^(?:[1-9]\d*)?(?:girl|boy|other|person|people|woman|man|female|male)s?$")
 ANIMA_SCORE_RE = re.compile(r"^score_[1-9]$")
 ANIMA_YEAR_RE = re.compile(r"^year\s+\d{4}$")
+_ANIMA_QUALIFIER_RE = re.compile(r"(?<=[^\s(\\])( ?)\(([^()]+)\)")
+_ANIMA_WEIGHT_SUFFIX_RE = re.compile(r":\s*[-+]?(?:\d(?:\.\d*)?|\.\d+)\s*$")
 ANIMA_META_TAGS = {
     "highres", "absurdres", "anime screenshot", "jpeg artifacts", "official art",
     "newest", "recent", "mid", "early", "old", "masterpiece", "best quality",
@@ -150,6 +153,16 @@ def _debug_print(*args, **kwargs):
         print(*args, **kwargs)
 
 
+def set_debug_output(enabled):
+    """Apply the Debug setting to this module's output immediately.
+
+    _debug_print reads umi_settings.json once and remembers the answer, so the
+    settings routes call this after every save and reset.
+    """
+    _DEBUG_SETTINGS_CACHE['enabled'] = bool(enabled)
+    _DEBUG_SETTINGS_CACHE['loaded'] = True
+
+
 def strip_prompt_comments(text):
     """
     Strip prompt comments while preserving // toggle rules and inline # comments.
@@ -167,6 +180,11 @@ def strip_prompt_comments(text):
         out = []
         while i < len(line):
             if line[i] == '/' and i + 1 < len(line) and line[i + 1] == '/':
+                if not in_comment and i > 0 and line[i - 1] == ':':
+                    # scheme://host is a URL, not a comment.
+                    out.append('//')
+                    i += 2
+                    continue
                 in_comment = not in_comment
                 i += 2
                 continue
@@ -238,11 +256,22 @@ def _split_prompt_tags(text):
     return parts
 
 
+def _escape_anima_qualifier(match):
+    # ComfyUI reads "(...)" as emphasis, which strips danbooru qualifiers such as
+    # "juni (street fighter)" down to "juni"; keep real weights like "(x:1.2)".
+    if _ANIMA_WEIGHT_SUFFIX_RE.search(match.group(2)):
+        return match.group(0)
+    return f"{match.group(1)}\\({match.group(2)}\\)"
+
+
 def _normalize_anima_tag(tag):
     tag = re.sub(r'\s+', ' ', str(tag).strip())
     if not tag:
         return ""
-    if tag.startswith("<") or tag.startswith("@") or "__" in tag:
+    if tag.startswith("<") or "__" in tag:
+        return tag
+    tag = _ANIMA_QUALIFIER_RE.sub(_escape_anima_qualifier, tag)
+    if tag.startswith("@"):
         return tag
     if ANIMA_SCORE_RE.match(tag):
         return tag
@@ -644,6 +673,9 @@ def compose_anima_wildcard_prompt(
     split_artists = str(artist_mode or "").strip().lower().startswith("split")
     if mode_key in ("off", "none", "disabled"):
         prompt, artist_chain = split_anima_artist_chain(text, remove=split_artists)
+        if not split_artists:
+            # Off with artists kept reports the chain and leaves the prompt as written.
+            prompt = text
         return prompt, artist_chain, {
             "mode": "off",
             "artist_mode": artist_mode,
@@ -1088,6 +1120,22 @@ def lint_prompt_syntax(prompt, negative_text="", profile="None", wildcard_paths=
             if requested.lower().endswith(".txt"):
                 requested = requested[:-4]
             resolved = str(aliases.get(requested.lower(), requested)).replace("\\", "/").strip("/")
+            if spec.kind != "prompt_file" and wildcard_name_has_choice(spec.span.content):
+                # __{a|b}__ names its file only after the choice resolves.
+                continue
+            if spec.kind != "prompt_file" and is_wildcard_pattern(resolved):
+                pattern = resolved.lower()
+                if any(
+                    fnmatch.fnmatchcase(name if "/" in pattern else name.rsplit("/", 1)[-1], pattern)
+                    for name in catalog
+                ):
+                    continue
+                missing_wildcards.append(spec.key)
+                if spec.fallback:
+                    notes.append(f"Wildcard pattern '{spec.key}' matches no files; its fallback will be used.")
+                else:
+                    warnings.append(f"Wildcard pattern '{spec.key}' matches no wildcard files.")
+                continue
             match = catalog.get(resolved.lower())
             if match and (spec.kind != "prompt_file" or match[1] == ".txt"):
                 continue
@@ -1537,9 +1585,14 @@ class LogicEvaluator:
         return value
 
     def evaluate(self, context):
-        tokens = self.tokenize(self.expression)
-        postfix = self.to_postfix(tokens)
-        return self.evaluate_postfix(postfix, context)
+        # The parse depends only on the expression. Tag filters call this once
+        # per candidate entry, and re-tokenising for each one was about 90% of
+        # the cost of a <[tag]> lookup on a large YAML collection.
+        compiled = getattr(self, '_compiled', None)
+        if compiled is None or compiled[0] != self.expression:
+            compiled = (self.expression, self.to_postfix(self.tokenize(self.expression)))
+            self._compiled = compiled
+        return self.evaluate_postfix(compiled[1], context)
 
     def tokenize(self, expr):
         tokens = []
@@ -1898,7 +1951,11 @@ class DynamicPromptReplacer:
     Supports: random choice, percentage chance, range selection, sequential mode
     """
     def __init__(self, seed):
-        self.re_combinations = re.compile(r"(?<!\\)\{([^{}]*)\}")
+        # "${name}" is a delimited variable use, not a one-option choice. It
+        # used to be rewritten to "$name" here, which then swallowed whatever
+        # followed it ("${a}_b" became the undefined variable "$a_b"). A brace
+        # straight after "$$" is still a choice: {2$${a|b}|c} nests one.
+        self.re_combinations = re.compile(r"(?:(?<![\\$])|(?<=\$\$))\{([^{}]*)\}")
         self.seed = seed
         self.rng = random.Random(seed)
         self.sync_indices = {}
@@ -2043,7 +2100,11 @@ class VariableReplacer:
         # greedy match up to the separator to handle spaces correctly
         self.assign_regex = re.compile(r'\$([a-zA-Z0-9_]+)\s*=\s*([^;]+?)(?:\s*;|(?=\n)|$)', re.MULTILINE)
         self.use_regex = re.compile(r'\$([a-zA-Z0-9_]+)((?:\.[a-zA-Z_]+)*)')
-        self.default_regex = re.compile(r'\$\{([a-zA-Z0-9_]+)\|([^}]*)\}')
+        # Neither form starts at the second "$" of a "$$" count marker:
+        # {2$${a|b}|c} is a nested choice, not a default for the variable "a".
+        self.default_regex = re.compile(r'(?<!\$)\$\{([a-zA-Z0-9_]+)\|([^}]*)\}')
+        # ${name} / ${name.method}: the same as $name, with an explicit end.
+        self.brace_use_regex = re.compile(r'(?<!\$)\$\{([a-zA-Z0-9_]+)((?:\.[a-zA-Z_]+)*)\}')
         self.coalesce_regex = re.compile(r'coalesce\(([^)]+)\)', re.IGNORECASE)
         self.variables = {}
         self.variable_sources = {}
@@ -2219,6 +2280,10 @@ class VariableReplacer:
                 continue
 
             var_name, raw_value, end_idx = parsed
+            # A conditional inside the value was masked with the rest of the
+            # text; storing the token leaked %%UMI_IF_BLOCK_n%% into the prompt.
+            for token, content in blocks.items():
+                raw_value = raw_value.replace(token, content)
             resolved_value = raw_value
             # Each assignment is its own roll context: two variables fed by the
             # same wildcard file are separate requests, while bare occurrences in
@@ -2250,6 +2315,26 @@ class VariableReplacer:
             processed_text = processed_text.replace(token, content)
             
         return processed_text
+
+    _condition_regex = re.compile(r'\[if\s+([^:\]]*)|\belif\s+([^:\]]*)', re.IGNORECASE)
+
+    def _condition_operand_check(self, text):
+        """Return a test for `$name` uses that the conditional evaluator reads itself.
+
+        Substituting them early turned `[if $x: ...]` into `[if jumping: ...]`,
+        and a bare word evaluates as false. Only the right side of ==, != and =
+        needs the value inserted, because the evaluator compares it as a literal.
+        """
+        spans = [m.span(1) if m.group(1) is not None else m.span(2) for m in self._condition_regex.finditer(text)]
+
+        def keeps(match):
+            if match.group(2):
+                return False
+            for start, end in spans:
+                if start <= match.start() < end:
+                    return not re.search(r'(?:==|!=|=)\s*$', text[start:match.start()])
+            return False
+        return keeps
 
     def replace_variables(self, text):
         def _apply_methods(value, methods_str):
@@ -2286,11 +2371,22 @@ class VariableReplacer:
             while '$' in resolved_value and depth < max_depth:
                 changed = False
 
+                def _replace_nested_brace_use(match):
+                    nonlocal changed
+                    other_var_name = match.group(1)
+                    if other_var_name == var_name or other_var_name not in self.variables:
+                        return match.group(0)
+                    changed = True
+                    return _apply_methods(self.variables[other_var_name], match.group(2))
+
+                resolved_value = self.brace_use_regex.sub(_replace_nested_brace_use, resolved_value)
+                keeps_nested = self._condition_operand_check(resolved_value)
+
                 def _replace_nested_use(match):
                     nonlocal changed
                     other_var_name = match.group(1)
                     methods_str = match.group(2)
-                    if other_var_name == var_name or other_var_name not in self.variables:
+                    if other_var_name == var_name or other_var_name not in self.variables or keeps_nested(match):
                         return match.group(0)
                     changed = True
                     return _apply_methods(self.variables[other_var_name], methods_str)
@@ -2408,12 +2504,29 @@ class VariableReplacer:
             methods_str = match.group(2)
 
             value = self.variables.get(var_name)
-            if value is None:
+            if value is None and not methods_str and var_name.endswith('_'):
+                # "_" is a legal name character, so "__$kind__" reads as the
+                # variable "kind__". When that name is not defined but the
+                # name without its trailing underscores is, the underscores
+                # are text: this is what lets a variable name a wildcard.
+                base = var_name.rstrip('_')
+                if base and self.variables.get(base) is not None:
+                    value = str(self.variables[base]) + var_name[len(base):]
+            if value is None or keeps(match):
                 return match.group(0)
             return _apply_methods(value, methods_str)
 
+        def _replace_brace_use(match):
+            value = self.variables.get(match.group(1))
+            if value is None or keeps_brace(match):
+                return match.group(0)
+            return _apply_methods(value, match.group(2))
+
         result = self.default_regex.sub(_replace_default, text)
         result = self.coalesce_regex.sub(_replace_coalesce, result)
+        keeps_brace = self._condition_operand_check(result)
+        result = self.brace_use_regex.sub(_replace_brace_use, result)
+        keeps = self._condition_operand_check(result)
         result = self.use_regex.sub(_replace_use, result)
         self.variables.clear()
         self.variables.update(original_vars)  # Preserve shared references for selector-injected variables.
@@ -2551,26 +2664,28 @@ class NegativePromptGenerator:
             return text
 
         variables = variables or {}
-        spans = []
-        for span in find_negative_spans(text):
-            if span.condition:
-                try:
-                    if not LogicEvaluator(span.condition, variables).evaluate(text):
-                        continue
-                except Exception:
-                    if span.condition.lower() not in text.lower():
-                        continue
-            spans.append(span)
-
+        spans = find_negative_spans(text)
         if not spans:
             return text
 
+        def _condition_holds(span):
+            try:
+                return bool(LogicEvaluator(span.condition, variables).evaluate(text))
+            except Exception:
+                return span.condition.lower() in text.lower()
+
+        # A [neg_if:...] whose condition is false contributes nothing, but it
+        # is still syntax and still has to leave the prompt. It used to be
+        # skipped entirely, so the whole block -- tags, condition and negative
+        # text -- went to the model as positive prompt.
         cursor = 0
         for span in spans:
             if span.start < cursor:
                 continue
-            self.add_list(split_escaped_csv(span.content))
             cursor = span.end
+            if span.condition and not _condition_holds(span):
+                continue
+            self.add_list(split_escaped_csv(span.content))
         return remove_spans(text, spans)
 
     def get_negative_string(self):

@@ -2,13 +2,29 @@
 
 UmiAI is a modular ComfyUI custom-node toolkit. Its small core provides prompt
 expansion, prompt inspection, wildcard management, LoRA prompt handling, and
-metadata-aware image saving. Krea 2 ideation, Anima/editing tools, the
-memory/split-nibble system, and asset-management UI tools are independently
-installable overlays.
+metadata-aware image saving. MOSS and Krea 2 ideation, Anima/editing tools,
+and asset-management UI tools are independently installable overlays.
 
 This manual is written for public release users. It describes the current lean
 build: the active nodes, supported prompt language, editable files, optional
 browser panels, and common workflow patterns.
+
+## Quick Start
+
+1. Add **UmiAI Wildcard Processor** and type a prompt:
+   `__example_subject__, {smiling|serious}, [neg: blurry]`.
+2. Press **Preview prompt output** on the node to see what it resolves to
+   without running the graph, or **4 variations** to compare the next four
+   seeds and click the one you want.
+3. Connect `text` and `negative_text` to your text encoders and queue. After
+   the run the node shows the prompt it actually used, with any warnings.
+   **Lock seed and prompt** keeps that exact result.
+4. Open **Wildcards** from the UmiAI sidebar to browse and edit files,
+   **Insert** one into the selected node, or **Export pack** to share a prompt
+   together with the wildcard files it needs.
+
+Syntax is in [SYNTAX.md](SYNTAX.md); release notes are in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## What UmiAI Provides
 
@@ -25,22 +41,21 @@ browser panels, and common workflow patterns.
 - Optional FLUX.2 Klein 9B role-aware references, precision masks, and exact
   source compositing.
 - Optional image, LoRA, Danbooru, and series-management browser panels.
-- Optional memory diagnostics, MiniMax H3 patches, and split-nibble runtimes.
 
 ## Modular Bundles
 
 C-UMI ships as one core archive and five optional overlay archives. Release
-filenames include the package version; the current release is `0.5.0`:
+filenames include the package version; the current release is `0.6.0`:
 
-- `C-UMI-0.5.0-core.zip`: prompt processing, linting, profiles, metadata saves,
+- `C-UMI-0.6.0-core.zip`: prompt processing, linting, profiles, metadata saves,
   bypass nodes, and the core settings/wildcard frontend.
-- `C-UMI-0.5.0-krea.zip`: Krea 2 ideation, style DNA, and semantic novelty.
-- `C-UMI-0.5.0-anima_edit.zip`: Anima prompt/sampling helpers and image editing.
-- `C-UMI-0.5.0-klein_edit.zip`: precision-edit helpers and a corrected Klein
+- `C-UMI-0.6.0-moss.zip`: MOSS prompt generator, token-budget encode, and
+  Layout Studio.
+- `C-UMI-0.6.0-krea.zip`: Krea 2 ideation, style DNA, and semantic novelty.
+- `C-UMI-0.6.0-anima_edit.zip`: Anima prompt/sampling helpers and image editing.
+- `C-UMI-0.6.0-klein_edit.zip`: precision-edit helpers and a corrected Klein
   9B workflow.
-- `C-UMI-0.5.0-memory.zip`: memory diagnostics, MiniMax H3 patches, and
-  split-nibble.
-- `C-UMI-0.5.0-ui_tools.zip`: image, LoRA, Danbooru, and series browser tools.
+- `C-UMI-0.6.0-ui_tools.zip`: image, LoRA, Danbooru, and series browser tools.
 
 All archives contain the same top-level `C-UMI` folder. Install core first,
 then merge any optional archive into `ComfyUI/custom_nodes` and restart. Missing
@@ -52,7 +67,7 @@ An incompatible overlay is skipped with a warning instead of being imported.
 
 ## Installation
 
-1. Extract `C-UMI-0.5.0-core.zip` into `ComfyUI/custom_nodes`.
+1. Extract `C-UMI-0.6.0-core.zip` into `ComfyUI/custom_nodes`.
 2. Install the Python requirements from this folder:
 
    ```bash
@@ -164,28 +179,21 @@ Chooses between `base_model` and `reference_model` using the same
 `matched_list` and `match_index` pattern. This is useful for workflows where a
 prompt phrase should switch to a reference or edit model.
 
-### Umi Prompt Preset
+### Presets and profiles
 
-Applies one preset from `prompt_presets.yaml` to a prompt and negative prompt.
-Placement can append, prepend, or replace the positive prompt. Preset negatives
-are appended to the negative prompt.
-
-### Umi Prompt Profile
-
-Applies a named profile from `prompt_profiles.yaml`. Profiles can add positive
-defaults, merge negative defaults, and emit warnings when prompts look too short
-or mismatched for the target model family.
+Presets and profiles are applied on the Wildcard Processor itself through its
+`prompt_preset`, `preset_placement` and `prompt_profile` inputs; a preset can
+also be inserted inline with `[preset:name]`. A preset from
+`prompt_presets.yaml` appends, prepends or replaces the positive prompt and
+appends its negative. A profile from `prompt_profiles.yaml` adds positive
+defaults, merges negative defaults, and warns when a prompt looks too short or
+mismatched for the model family.
 
 Core profiles include `None`, `Illustrious`, `Pony`, `SDXL`, and `Flux`. The
 Anima/edit overlay adds `Anima Base` and its Anima presets at runtime.
 
-### Umi Prompt Inspector
-
-Compares an input prompt and a processed prompt. It returns:
-
-- `diff_json`: added and removed prompt tokens.
-- `lint_warnings`: profile and LoRA-related warnings.
-- `sections_json`: parsed prompt sections.
+The processor's `prompt_diff` and `explain_json` outputs, and the Run Inspector
+panel, report added and removed tokens, parsed sections and warnings for a run.
 
 ### Umi Prompt Syntax Lint
 
@@ -420,6 +428,23 @@ RAM use, refuses to overwrite files, and leaves all inputs untouched. The
 output is saved beside `target_29b` and requires the same expanded-Anima loader
 support as the target model.
 
+### Umi Anima Delta Patch (Anima/edit overlay)
+
+The in-graph form of the same merge: `model + strength * (source_custom -
+source_base)`, applied as weight patches with nothing written to disk. A
+28-block delta lands on the original blocks of a 40-block Anima-2.9B and leaves
+the inserted blocks untouched; matching block counts merge one-to-one, so
+patches can be chained. Use it to tune strengths, then bake with the merger.
+
+### Umi Anima Knowledge Guider (Anima/edit overlay)
+
+CFG on the merged model plus `knowledge_scale * (merged(c+) - base(c+))` from
+the first step until `knowledge_end_percent`, with `base_model` set to Anima
+base v1.0. This amplifies what the merge added while identity and composition
+form; later steps cost the same as plain CFG. Values from 0.5 to 1.0 are safe.
+Around 1.5, character designs drift. See
+[docs/anima-knowledge-merge.md](docs/anima-knowledge-merge.md).
+
 ### Umi Subject Lock Mask (Anima/edit overlay)
 
 Builds a graded redraw-permission mask for local image edits. The edit mask
@@ -518,363 +543,11 @@ source pixels.
 Use softly feathered skin masks. If either mask is empty, the edited image is
 returned unchanged.
 
-### MiniMax H3 Production Toolkit (memory overlay)
-
-The production toolkit plans legal H3 durations and checkpoint families,
-compiles explicit reference contracts, prepares low-token video references,
-extracts calibrated four/six-view character sheets, and selects stable stills
-from short image-edit sequences. It is designed for the native ComfyUI FL2VA
-and Ref2VA conditioning nodes rather than a private sampler implementation.
-
-- **Production Planner** returns the canvas, `17k+5` frame count, step count,
-  MiniMax shifts, checkpoint family, and token estimate for Character Sheet,
-  Image Edit, Multi-Image Video, Multi-Video Video, Character Swap, and Voice
-  Clone Video tasks.
-- **Prompt Director** validates `<Picture n>`, `<Video n>`, and `<Audio n>`
-  ordinals and requires an explicit authorized-voice assertion for voice work.
-- **Reference Video Prepare** converts IMAGE batches to 24 fps, a legal length,
-  and a bounded short edge before native Ref2VA encoding.
-- **Character Sheet Extract** returns both the review contact sheet and the
-  independent views that should be reused as H3 references.
-- **Edit Candidate Select** ranks decoded frames by sharpness, contrast,
-  exposure, and temporal stability.
-
-See [the RTX 4080 production guide](docs/minimax-h3-production.md) for complete
-per-task graphs, Ref2VA/Turbo asset requirements, Spectrum and SLA compatibility,
-voice consent, model-territory restrictions, and the local YouTube-friendly
-memory profile.
-
-### Umi MiniMax H3 Image Edit (T=1) (memory overlay)
-
-Creates native one-frame MiniMax H3 reference conditioning and the matching
-joint video/audio latent without modifying `comfy_extras/nodes_minimax_h3.py`.
-Use the experimental MiniMax H3 single-image VAE; keep the original H3 VAE for
-normal multi-frame video.
-
-The node assigns reference images in fixed semantic order:
-
-1. `source_image` becomes `<Picture 1>` with the `base` role.
-2. Identity, outfit, pose, background, style, and additional images follow in
-   that order when connected.
-
-With `compile_contract` enabled, the output prompt explicitly limits every
-reference to its assigned role and requests exactly one still image. Use the
-`compiled_prompt` and `reference_manifest` outputs to inspect the final mapping.
-
-- `target_mode=empty` performs a full regeneration. A connected source remains
-  the base reference but is not used as the sampler's starting latent.
-- `target_mode=source` VAE-encodes the fitted source into the target T=1 latent.
-  The sampler's denoise value then controls spatial edit strength.
-- `reference_fidelity` maps to H3's visual-conditioning noise augmentation.
-  Higher values preserve references more strictly; lower values permit more
-  departure. Start at `0.999` and change it only in controlled comparisons.
-- `reference_resolution=identity_max` preserves additional token detail for
-  identity and outfit inputs while capping other references by target area.
-- `source_fit=center_crop` preserves proportions; choose `stretch` only when
-  the source already matches the target aspect ratio or distortion is intended.
-
-The latent has video shape `[1,24,1,H/16,W/16]` and the minimum joint audio
-shape required by H3. Width and height must be divisible by 32. The node rejects
-VAEs that do not encode a still as exactly `[1,24,1,H,W]`.
-
-Minimal sampling connections:
-
-```text
-single-image H3 VAE -> Umi MiniMax H3 Image Edit -> positive -> KSampler
-                                                   positive -> ConditioningZeroOut -> KSampler negative
-                                                   latent -> KSampler latent_image
-single-image H3 VAE -------------------------------------------------> VAE Decode
-H3 model -> Turbo/detail LoRAs (optional) -> ModelSamplingMiniMaxH3
-         -> Umi MiniMax Optimizer (optional) -> KSampler
-```
-
-Use sampler denoise `1.0` for an empty target. For a source target, begin with a
-moderate denoise value and increase it only when the requested structural change
-does not take. This is independent of `reference_fidelity`: denoise controls the
-starting pixels while reference fidelity controls the persistent H3 references.
-
-**Umi MiniMax H3 Reference Fidelity** exposes the same conditioning control for
-workflows built with ComfyUI's stock MiniMax H3 conditioning nodes.
-
-### Umi MiniMax Optimizer (memory overlay)
-
-For normal MiniMax workflows, use **Umi MiniMax Optimizer**. It exposes only the
-model and an intent-based preset; GPU tier, attention fallback, exact/Sage head
-grouping, FFN chunking, safety headroom, and split-weight residency stay
-automatic.
-
-- `Balanced` is the recommended default and adapts exact/Sage attention to the
-  sequence length.
-- `Multitask / YouTube` keeps about 2.5 GB of VRAM free and disables persistent
-  split-weight residency so browser playback remains responsive.
-- `Lowest VRAM` uses the strongest grouping and smallest FFN chunks.
-- `Fastest` spends more spare memory on large chunks and weight residency.
-- `Quality First` keeps four blocks at each edge exact and uses Sage in the
-  middle when it is installed.
-
-The status output reports the detected GPU, whether Sage and split streaming
-were found, and whether an exact fallback will be used. The first forward
-chooses and caches the concrete plan. The clearest chain is:
-
-```text
-MiniMax loader -> KJ Sage patch (optional) -> Umi MiniMax Optimizer
-```
-
-For profiling and manual experiments, **Umi MiniMax H3 Memory Autopilot**
-exposes the complete controller. It owns one memory budget and coordinates
-three consumers that otherwise compete for the same VRAM:
-
-- exact or installed Sage attention, including automatic head grouping;
-- token-chunked FFNs; and
-- the split-nibble scheduler's low-plane VRAM residency.
-
-`target_vram_headroom_mb` is the reserve Autopilot tries to keep free. It
-creates a plan on the first forward from sequence length, dtype, model shape,
-and current free VRAM, then caches the plan by memory bucket. `adaptive` uses
-exact attention for short sequences and an installed KJNodes MiniMax Sage
-replacement for long sequences. `hybrid_edges` keeps the first and last
-`exact_edge_blocks` exact while using Sage in the middle. If Sage is not
-installed, both policies safely remain exact.
-
-Autopilot and the split kernels share a leased CUDA scratch arena. A lease is
-held through the final consumer of a temporary; an overlapping request falls
-back to its ordinary allocation. This lets mutually exclusive decode and
-attention-output workspaces reuse storage without aliasing live tensors.
-
-`experimental_sage_bridge` lets C-UMI own QKV projection, in-place Q/K
-normalization/RoPE, and head slicing before calling the compatible Sage kernel
-already installed by KJNodes. It is off by default. The bridge is deliberately
-an integration boundary: it preserves the current math while opening a stable
-place for a future split-projection epilogue to emit Sage-ready Q/K/V directly.
-
-Use only one of Optimizer, Autopilot, or the fixed Memory Patch in a workflow.
-Sage object patches are detected at execution time, so reversing the final two
-clone operations also works.
-
-The fixed **Umi MiniMax H3 Memory Patch** remains available for manual tuning.
-
-Patches native MiniMax H3 transformer blocks through ComfyUI's `ModelPatcher`.
-It processes FFN rows in configurable token chunks and releases the normalized
-attention input as soon as QKV projection finishes. `head_chunks` also groups
-the exact path (or is forwarded to an installed Sage replacement). Model
-weights and sampling math are unchanged. Start with `4096` FFN tokens; use
-`2048` or `1024` when peak VRAM is still too high, at the cost of more kernel
-launches.
-
-For weight memory, phase two adds the architecture-neutral **Umi Split-Nibble
-Model Loader**. The legacy **Umi MiniMax H3 Split-Nibble Loader** name remains
-available so existing workflows continue to open. Anima, Krea 2, Flux2 Klein,
-and MiniMax H3 use the same paired format.
-It losslessly decomposes each ConvRot INT8 value as two signed packed nibbles.
-The high nibble follows normal ComfyUI/ModelPatcher placement while the low
-nibble remains CPU-backed and is copied only for the active linear. Both halves
-are decoded inside a bundled CUDA tensor-core tile; the original INT8 value is
-never expanded into a full weight tensor. A single INT32 accumulator is scaled
-once, matching the native INT8 result. `linear_chunk_rows` caps temporary output
-memory (start at `1024`). For H3, chain the memory patch after the loader to
-combine weight paging with activation chunking. The CUDA kernel targets NVIDIA
-Ampere or newer; unsupported systems fall back to the slower portable dual-INT8
-path.
-
-Convert a floating Anima checkpoint directly (the architecture is auto-detected):
-
-```powershell
-<comfy-python> scripts\convert_split_nibble.py `
-  <ComfyUI>\models\diffusion_models\anima_bf16.safetensors
-```
-
-Floating checkpoints are converted to per-channel ConvRot INT8 before being
-split. Diffusion-model embedding tables and non-matrix tensors remain in their
-source format.
-The split itself is exact relative to the resulting INT8 weights; any quality
-change comes from floating-point-to-INT8 quantization. The same command accepts
-native Comfy `int8_tensorwise` checkpoints and repacks those losslessly.
-
-The converter writes paired `_core.safetensors` and `_low.safetensors` files.
-Select both in the split-nibble loader. The pair has the same total weight size
-as INT8; its benefit is reducing persistent GPU weight storage to four bits per
-weight while retaining the complete INT8 value through streamed correction.
-This is an experimental throughput/VRAM trade: on the local RTX 4080 synthetic
-H3 `fc1` shape (`5376 -> 28672`, 256 rows), resident weight memory fell from
-147 MiB to 73.5 MiB and the fused path used about 89 MiB of temporary memory.
-Against the relevant full-INT8 streaming baseline, it measured 18.32 ms versus
-15.66 ms (about 1.17x slower) while producing bit-identical BF16 output. A fully
-GPU-resident native INT8 linear is still substantially faster; this format is
-intended for the case where the complete INT8 model cannot remain resident.
-For the local 2.09B Anima checkpoint, 515 eligible Linear layers require about
-1.03 GB of persistent high-nibble storage; the other half streams from CPU.
-
-### Anima split-nibble text encoder
-
-The **Umi Anima Split-Nibble CLIP Loader** applies the same paired format to
-Anima's separate Qwen3 0.6B encoder. Its token embedding is supported directly:
-only requested token rows are reconstructed, and the complete low-nibble table
-never moves to the GPU.
-
-Maximum compression converts all 197 weight matrices:
-
-```powershell
-<comfy-python> scripts\convert_split_nibble.py `
-  <ComfyUI>\models\text_encoders\animaLLMLayerwiseFP8_v1.safetensors `
-  --architecture anima_te
-```
-
-The balanced quality profile keeps the token embedding and the first and last
-two transformer blocks in source precision:
-
-```powershell
-<comfy-python> scripts\convert_split_nibble.py `
-  <ComfyUI>\models\text_encoders\animaLLMLayerwiseFP8_v1.safetensors `
-  --architecture anima_te --preserve-embedding --preserve-edge-layers 2
-```
-
-On the local encoder, maximum compression staged 297 MiB instead of 1136 MiB.
-The balanced profile staged 610 MiB and produced conditioning cosine similarity
-of 0.99946--0.99953 against FP16 over three test prompts. Use the balanced pair
-for the default quality/VRAM trade and maximum compression for very small GPUs.
-
-### Krea 2 and FLUX.2 Klein split-nibble support
-
-Krea 2 and Klein have matching CLIP loaders and converters in addition to the
-architecture-neutral diffusion-model loader:
-
-- **Umi Krea 2 Split-Nibble CLIP Loader/Converter** uses `CLIPType.KREA2` and
-  supports the mixed FP8 Qwen3-VL 4B encoder. Its balanced profile preserves
-  the BF16 embedding, the first and last two language blocks, and the complete
-  visual tower.
-- **Umi Klein Split-Nibble CLIP Loader/Converter** uses `CLIPType.FLUX2` and
-  supports Qwen3 4B/8B encoders. Native NVFP4 matrices remain native; eligible
-  FP8/BF16 matrices are split instead of expanding already-efficient 4-bit
-  weights.
-
-The local balanced Krea encoder reduced measured prompt-encoding peak VRAM
-from 5166 MiB to 3633 MiB and retained 0.99992 conditioning cosine similarity.
-The local balanced Klein 8B encoder reduced peak VRAM from 8597 MiB to 5271 MiB
-and retained 0.99988 cosine similarity. CPU streaming makes this a
-VRAM/throughput trade; the diffusion denoiser and text encoder can use
-different profiles independently.
-
-The tested diffusion pairs stage about 6123 MiB for the 12.82B Krea model and
-4336 MiB for the official 9B Klein model. In both cases the low-nibble file
-stays CPU-backed and a real BF16 layer forward completed with finite output.
-
-All split-nibble model and CLIP loaders also expose an optional transfer
-pipeline:
-
-- `transfer_mode = synchronous` preserves the original one-layer-at-a-time
-  behavior. `async_double_buffer` learns the split-layer order during the first
-  forward, then overlaps GPU work on layer N, pinned-memory H-to-D transfer for
-  N+1, and a pageable-to-pinned CPU copy for N+2.
-- `staging_buffer_mb` limits each of the two pinned-host and two CUDA buffers.
-  Only this small conveyor belt is pinned; the complete low-nibble checkpoint
-  remains ordinary pageable RAM. A layer larger than the limit safely uses the
-  synchronous path.
-- `profile_passes` prints total staged bytes, CPU staging time, H-to-D time,
-  visible GPU stall, hidden-transfer percentage, compute time, per-tier layer
-  counts, and the five worst layer stalls. The buffers are persistent between
-  forwards and their CUDA allocations are released when Comfy detaches the
-  model. If host staging is large relative to compute, the log prints the
-  `pinned_residency_mb` value that would remove it.
-
-### Residency tiers
-
-Streaming every low nibble on every forward is only necessary for layers that
-have nowhere cheaper to live. Two budgets let spare memory buy the transfer
-away, and both are pure caches: output is bit-identical either way.
-
-- `pinned_residency_mb` holds low nibbles in page-locked **system RAM**. This
-  removes the pageable-to-pinned memcpy, leaving only the DMA. It costs ordinary
-  RAM, not VRAM, so it is usually the first thing to raise. Setting it to the
-  whole low-file size is normal on a machine with 32 GB or more.
-- `vram_residency_mb` holds low nibbles in **VRAM**, removing their transfer
-  entirely. Layers are chosen by measured stall per byte, so the budget lands on
-  the layers that actually cause GPU bubbles. Before any measurement exists the
-  scheduler uses smallest-first, since short layers have the least compute to
-  hide a transfer behind.
-
-Text encoders benefit most: they run before the diffusion model is staged, so
-the VRAM is free at that point in the workflow, and their low files are small.
-The Krea 2 balanced encoder's low half is 336 MiB, which fits easily.
-
-Both tiers are released when Comfy detaches or cleans up the model.
-
-### Schedule cache
-
-The learned layer order is written to `cache/split_schedules/` keyed by
-checkpoint name and size. On the next load the order is restored, so the very
-first forward prefetches instead of running the synchronous learning pass. A
-changed or rebuilt checkpoint misses the cache and relearns normally.
-
-### Compute path
-
-Where the shape allows it (more than 16 activation rows, with `k` and `n` both
-multiples of 8), the linear rebuilds the layer's INT8 weight into a **single
-reused scratch buffer** and lets cuBLAS run the GEMM, followed by a fused
-scale/bias/cast kernel. Peak VRAM grows by the largest single layer rather than
-by the model, and no layer is ever held expanded across calls. Everything else
-uses the fused nibble-decoding tensor-core tile as before. Both paths accumulate
-exactly in INT32 and share the same epilogue, so they agree bit-for-bit.
-
-Measured on an RTX 4080 against a 5376x3584 layer, versus the fused tile alone:
-
-| Activation rows | Fused tile | Reconstruct + cuBLAS | vs resident INT8 |
-| --- | --- | --- | --- |
-| 17 | 0.260 ms | 0.178 ms | 1.24x |
-| 512 | 1.188 ms | 0.339 ms | 1.15x |
-| 4096 | 9.928 ms | 1.934 ms | 1.04x |
-
-Replaying 32 real Krea layers through the scheduler, the combined effect of the
-reconstruct path, the staging worker, and both residency tiers was 5.2x at 128
-activation rows and 6.8x at 4096. The two halves cover different regimes: the
-reconstruct path dominates when rows are plentiful, residency dominates when
-they are not. Reproduce either with:
-
-```
-python scripts/bench_split_nibble_kernel.py
-python scripts/bench_split_nibble_pipeline.py --low <path to *_low.safetensors> --rows 4096
-```
-
-The fused CUDA tile reconstructs each INT8 value from its two packed nibbles in
-shared memory immediately before tensor-core accumulation. It never constructs
-a complete INT8 layer in VRAM, and now writes FP16 as well as BF16/FP32 output
-directly. This matters for the Krea and Klein text encoders, which Comfy runs in
-FP16 on the test system.
-
-Warm local RTX 4080 measurements with identical prompt tensors were:
-
-| Encoder | Synchronous | Async pipeline | Measured H-to-D hidden |
-| --- | ---: | ---: | ---: |
-| Krea 2 balanced | 0.249 s | 0.151 s | 81.2% |
-| Klein 8B balanced | 0.812 s | 0.729 s | 99.3% |
-
-Complete tiny-latent denoiser forwards also learned stable schedules and
-returned bit-identical output across passes: Krea covered 263 calls and hid
-75.1% of transfer, while Klein covered 121 calls and hid 64.1%. Their staging
-rings used 2 x 108 MiB and 2 x 72 MiB respectively with a 128 MiB limit. These
-micro-forward timings are diagnostic rather than generation-speed claims;
-actual concealment varies with resolution, token count, PCIe bandwidth, and
-free VRAM. The first forward is deliberately synchronous while its order is
-recorded, so benchmark subsequent sampling steps or repeated encodes.
-
-Both conversions are also available directly in ComfyUI as output nodes:
-
-- **Umi Split-Nibble Model Converter** converts supported diffusion-model
-  `.safetensors` files. Architecture auto-detection covers Anima, Krea 2,
-  Flux2 Klein, and MiniMax H3; native Comfy INT8 inputs are repacked exactly.
-- **Umi Anima Split-Nibble CLIP Converter** exposes the balanced and maximum
-  compression text-encoder profiles.
-- **Umi Krea 2 Split-Nibble CLIP Converter** and **Umi Klein Split-Nibble CLIP
-  Converter** expose family-specific balanced and maximum-compression profiles.
-
-Converters preserve the source, refuse to overwrite an existing pair, check
-free disk space, and run in an isolated process so temporary conversion memory
-is returned to the operating system. After conversion, refresh Comfy's node
-widgets and select the returned core/low names in the matching loader.
-
 ### Umi Anima INT8 ConvRot Converter (Anima/edit overlay)
 
 Quantizes a floating Anima checkpoint into a **single** native ComfyUI
-`int8_tensorwise` file with ConvRot, rather than a split-nibble pair. Each
+`int8_tensorwise` file with ConvRot, rather than a split-nibble pair (see
+the separate C-UMI-Memory pack). Each
 eligible linear becomes three keys — an `int8` weight, a `float32` per-channel
 `weight_scale`, and a `comfy_quant` config — which is exactly the layout
 ComfyUI's own quantized `state_dict` writes. Because ComfyUI switches to

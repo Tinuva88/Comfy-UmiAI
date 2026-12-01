@@ -1,0 +1,6 @@
+{
+  "bundle": "moss",
+  "bundle_version": "0.6.0",
+  "minimum_core_api": 1,
+  "maximum_core_api": 1
+}

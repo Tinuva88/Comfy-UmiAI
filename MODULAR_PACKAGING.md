@@ -11,13 +11,16 @@ Extracting merges folders; it never removes a file. A file that was dropped
 from a bundle therefore stays behind, still loaded, still doing whatever it
 did. Delete these by hand when upgrading:
 
+- `optional_memory.py` and `optional_memory.manifest.json` -- the memory
+  overlay is now the separate C-UMI-Memory node pack. Left in place, the old
+  overlay registers the same node names a second time.
 - `js/theme_manager.js` -- retired. It was a second theme system that wrote
   inline colours over the shared design tokens, so panels ignored the ComfyUI
   theme they now follow. **Umi Control Panel -> Self Check** reports it if a
   copy is still loaded.
 
 Archive names include the version from `version.py`, for example
-`C-UMI-0.5.0-core.zip`. Overlay sidecar manifests declare a supported core API
+`C-UMI-0.6.0-core.zip`. Overlay sidecar manifests declare a supported core API
 range. Core validates that range before importing an overlay, so a mismatched
 overlay is reported and skipped without preventing core startup.
 
@@ -25,9 +28,13 @@ overlay is reported and skipped without preventing core startup.
 
 - `C-UMI-<version>-core.zip`: wildcard and LoRA prompt processing, prompt
   presets and profiles, linting and inspection, metadata saving, bypass nodes,
-  core settings/wildcard frontend, autocomplete data, and two example
-  wildcards. Packaged settings disable prompt-history and run-inspector disk
+  core settings/wildcard frontend, autocomplete data, two example
+  wildcards, and the Qwen edit and `v5_krea_umi` sample workflows. Packaged settings disable prompt-history and run-inspector disk
   persistence by default.
+- `C-UMI-<version>-moss.zip`: MOSS Prompt Generator, Encode + Token Budget,
+  Layout Studio node and panel, the prompt library, the danbooru tag list
+  MossYume mode checks tags against, and the MOSS workflows.
+  These were part of core before 0.6.0; install this overlay to keep them.
 - `C-UMI-<version>-krea.zip`: Krea 2 Prompt Architect, Prompt Generator, Keyword Forge,
   style DNA, workflows, and semantic-novelty support. The optional 127 MiB BGE
   model is intentionally not embedded; run
@@ -38,9 +45,6 @@ overlay is reported and skipped without preventing core startup.
 - `C-UMI-<version>-klein_edit.zip`: FLUX.2 Klein edit prompt compilation,
   ordered reference conditioning, precision masks, exact compositing, and the
   Klein 9B precision-edit workflow.
-- `C-UMI-<version>-memory.zip`: native MiniMax H3 T=1 image editing, memory
-  preflight, H3 memory patch/autopilot, the complete split-nibble runtime,
-  converters, kernels, scripts, and technical documentation.
 - `C-UMI-<version>-ui_tools.zip`: LoRA, image, Danbooru, and series browser
   panels and routes. Install `requirements-ui-tools.txt` for `requests` and
   `curl_cffi`. This overlay is also what enables LoRA preview/media routes.
@@ -64,6 +68,10 @@ passing their names, for example:
 ```powershell
 <comfy-python> scripts\build_distributions.py core krea
 ```
+
+Each bundle carries the sample workflows for its own nodes and
+`workflows/README.md`. Workflows that roll `__moss/...__`, `__Anima...__` or
+other personal wildcards need those wildcard files supplied separately.
 
 The file lists live in `packaging/bundles.json`. Runtime caches, personal
 wildcards, local models, prompt history, Civitai data, and the repository archive

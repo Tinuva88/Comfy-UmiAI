@@ -199,15 +199,20 @@ def _parse_wildcard_content(content, span):
         sequential = True
         raw = raw[1:].strip()
 
-    range_match = re.match(r'^(\d+)-(\d+)\$\$(.+)$', raw)
+    # "N-M$$name" picks a count in the range; "N$$name" picks exactly N. The
+    # fixed form used to fall through to a file lookup for "2$$name" and came
+    # back as WILDCARD_NOT_FOUND, although {2$$a|b|c} has always worked.
+    range_match = re.match(r'^(\d+)(?:-(\d+))?\$\$(.+)$', raw)
     if range_match:
+        count_min = int(range_match.group(1))
+        count_max = int(range_match.group(2)) if range_match.group(2) is not None else count_min
         return WildcardSpec(
             span=span,
             kind="range",
             key=range_match.group(3).strip(),
             fallback=fallback,
-            count_min=int(range_match.group(1)),
-            count_max=int(range_match.group(2)),
+            count_min=count_min,
+            count_max=count_max,
             sequential=sequential,
         )
 
@@ -241,6 +246,39 @@ def parse_wildcard_specs(text):
     return [_parse_wildcard_content(span.content, span) for span in find_wildcard_spans(text)]
 
 
+def is_wildcard_pattern(key):
+    """True when a wildcard name is a glob pattern (__hair*__, __outfits/*__)."""
+    return any(ch in str(key or "") for ch in "*?")
+
+
+def wildcard_name_has_choice(content):
+    """True when the *name* part of __...__ still holds a {a|b} choice.
+
+    __{hair|eye}_color__ has to wait for the choice to resolve before the file
+    is looked up. Only the part before a fallback counts: __name|{a|b}__ is an
+    ordinary wildcard whose fallback happens to contain a choice.
+    """
+    depth = 0
+    has_choice = False
+    for ch in str(content or ""):
+        if ch == "{":
+            depth += 1
+            has_choice = True
+        elif ch == "}":
+            if depth == 0:
+                return False
+            depth -= 1
+        elif depth == 0:
+            if ch == "|":
+                # The name ended here; whatever follows is the fallback.
+                break
+            if ch == ",":
+                # A file name does not contain a bare comma. This is two
+                # unrelated "__" (as in "^__^, {a|b}, ^__^"), not one name.
+                return False
+    return has_choice and depth == 0
+
+
 def find_angle_yaml_spans(text):
     if not text:
         return []
@@ -259,6 +297,11 @@ def parse_angle_yaml_specs(text):
     return specs
 
 
+def _opens_quote(text, idx, ch):
+    """A quote opens a quoted span, but an apostrophe inside or after a word (someone's, dogs') does not."""
+    return ch == '"' or (ch == "'" and not (idx > 0 and text[idx - 1].isalnum()))
+
+
 def _find_matching_bracket(text, start):
     depth = 0
     quote = ""
@@ -275,7 +318,7 @@ def _find_matching_bracket(text, start):
             if ch == quote:
                 quote = ""
             continue
-        if ch in ("'", '"'):
+        if _opens_quote(text, idx, ch):
             quote = ch
             continue
         if ch == "[":
@@ -366,7 +409,7 @@ def _find_top_level_char(text, target, start=0):
             if ch == quote:
                 quote = ""
             continue
-        if ch in ("'", '"'):
+        if _opens_quote(text, idx, ch):
             quote = ch
             continue
         if ch == "[":
@@ -407,7 +450,7 @@ def _find_top_level_keyword(text, word, start=0):
                 quote = ""
             idx += 1
             continue
-        if ch in ("'", '"'):
+        if _opens_quote(text, idx, ch):
             quote = ch
             idx += 1
             continue

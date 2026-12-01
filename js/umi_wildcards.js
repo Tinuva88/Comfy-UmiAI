@@ -329,7 +329,9 @@ const HELP_HTML = `
             <tr><th>Syntax</th><th>Meaning</th></tr>
             <tr><td><span class="umi-code">__name__</span></td><td>One random line from <span class="umi-code">wildcards/name.txt</span>.</td></tr>
             <tr><td><span class="umi-code">__name|fallback__</span></td><td>Use the fallback text if the file is missing.</td></tr>
-            <tr><td><span class="umi-code">__1-3$$name__</span></td><td>Pick one to three lines, comma joined.</td></tr>
+            <tr><td><span class="umi-code">__1-3$$name__</span></td><td>Pick one to three lines, comma joined. <span class="umi-code">__2$$name__</span> picks exactly two.</td></tr>
+            <tr><td><span class="umi-code">__name*__</span> <span class="umi-code">__folder/*__</span></td><td>One line from the pool of every matching file. <span class="umi-code">*</span> is any run of characters, <span class="umi-code">?</span> is one.</td></tr>
+            <tr><td><span class="umi-code">__{hair|eye}_color__</span> <span class="umi-code">__$kind__</span></td><td>A name built from a choice or a variable, resolved before the file is read.</td></tr>
             <tr><td><span class="umi-code">__~name__</span></td><td>Sequential: line <span class="umi-code">seed % lines</span>. Set the seed to increment to walk the file.</td></tr>
             <tr><td><span class="umi-code">__@name__</span></td><td>Insert a whole prompt file, not one line.</td></tr>
             <tr><td><span class="umi-code">__name[tag AND tag]__</span></td><td>Only lines matching the tag logic. Supports AND, OR, NOT, XOR, parentheses.</td></tr>
@@ -365,6 +367,7 @@ const HELP_HTML = `
             <tr><td><span class="umi-code">{2-3$$a|b|c|d}</span></td><td>Pick two or three of the options.</td></tr>
             <tr><td><span class="umi-code">$hair={red|blue}</span></td><td>Assign a variable, then use <span class="umi-code">$hair</span> anywhere after.</td></tr>
             <tr><td><span class="umi-code">\${hair|silver}</span></td><td>Use a default when the variable is unset.</td></tr>
+            <tr><td><span class="umi-code">\${hair}_style</span></td><td>Braces mark where the name ends, so text can follow it directly.</td></tr>
             <tr><td><span class="umi-code">[if $x==a: yes elif $x==b: maybe else: no]</span></td><td>Branch on a variable.</td></tr>
         </table>
     </div>
@@ -379,6 +382,7 @@ const HELP_HTML = `
             <tr><td><span class="umi-code">[sample 2-3 from: a|b|c]</span></td><td>A fixed or ranged count.</td></tr>
             <tr><td><span class="umi-code">[and: a|b]</span> <span class="umi-code">[or: a|b]</span> <span class="umi-code">[xor: a|b]</span></td><td>All, a seeded non-empty subset, or exactly one.</td></tr>
             <tr><td><span class="umi-code">[shuffle: a, b]</span> <span class="umi-code">[clean: a,, b]</span></td><td>Reorder, or tidy comma spacing.</td></tr>
+            <tr><td><span class="umi-code">[raw]{kept|as typed}[/raw]</span></td><td>Passed through untouched. A prompt that is valid JSON keeps its structure; only its string values are expanded.</td></tr>
             <tr><td><span class="umi-code">[preset:name]</span></td><td>Insert a chunk from <span class="umi-code">prompt_presets.yaml</span>.</td></tr>
             <tr><td><span class="umi-code">[section:name]</span></td><td>Mark a block for reordering via <span class="umi-code">section_order</span>.</td></tr>
             <tr><td><span class="umi-code">[require:...]</span> <span class="umi-code">[assert:...]</span> <span class="umi-code">[forbid:...]</span> <span class="umi-code">[prefer:...]</span> <span class="umi-code">[warn:...]</span></td><td>Validation helpers. <span class="umi-code">warn</span> only speaks when <span class="umi-code">$debug</span> or <span class="umi-code">$trace</span> is set.</td></tr>
@@ -509,7 +513,7 @@ window.umiShowHelpModal = showHelpModal;
 // PART 3: REGISTRATION & DYNAMIC VISIBILITY
 // =============================================================================
 
-const UMI_WILDCARD_NODE_NAMES = new Set(["UmiAIWildcardNode", "UmiAIWildcardNodeLite"]);
+const UMI_WILDCARD_NODE_NAMES = new Set(["UmiAIWildcardNode", "UmiAIWildcardNodeLite", "UmiAIWildcardNodeMini"]);
 
 function patchUmiHelpMenu(nodeType) {
     if (!nodeType?.prototype || nodeType.prototype._umiHelpMenuPatched) return;
