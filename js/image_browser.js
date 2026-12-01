@@ -1364,7 +1364,8 @@ class ImageBrowser {
 Sampler: ${this.escapeHtml(derived.sampler || 'Unknown')}
 Steps: ${derived.steps ?? 'Unknown'}
 CFG: ${derived.cfg ?? 'Unknown'}
-Seed: ${derived.seed ?? 'Unknown'}
+Seed: ${derived.seed ?? 'Unknown'}${derived.prompt_seed != null ? `
+Prompt seed: ${derived.prompt_seed}` : ''}
 LoRAs: ${(derived.loras || []).length ? this.escapeHtml((derived.loras || []).join(', ')) : 'None'}</div>
             </div>
 
@@ -1511,7 +1512,7 @@ LoRAs: ${(derived.loras || []).length ? this.escapeHtml((derived.loras || []).jo
             this.contextMenu.style.display = 'none';
         });
         this.contextMenu.querySelector('[data-action="copy-seed"]').addEventListener('click', async () => {
-            await this.copyText(String(seed || ''), 'Seed copied');
+            await this.copyText(String(seed ?? ''), 'Seed copied');
             this.contextMenu.style.display = 'none';
         });
         this.contextMenu.querySelector('[data-action="copy-model"]').addEventListener('click', async () => {

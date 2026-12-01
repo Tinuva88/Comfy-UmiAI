@@ -17,11 +17,14 @@ Use a fallback if the wildcard is missing:
 __pose|standing confidently__
 ```
 
-Pick multiple values:
+Pick multiple values, as a range or an exact count:
 
 ```text
 __1-3$$accessories__
+__2$$accessories__
 ```
+
+A range written backwards (`__3-1$$name__`) is read low to high.
 
 Use a sequential stream:
 
@@ -33,6 +36,43 @@ Sequential picks line `seed % line_count` from the file. It advances only when
 the node seed changes (set the seed widget to *increment* to cycle through the
 file in order). `__~2-3$$pose__` takes a contiguous run of lines starting at
 that index, wrapping at the end of the file.
+
+### Patterns
+
+`*` stands for any run of characters and `?` for exactly one. A pattern picks
+from one pool made of every matching file:
+
+```text
+__hair*__                 hair_long.txt, hair_short.txt, haircuts.yaml ...
+__outfits/*__             every file under outfits/, subfolders included
+__outfits/*_formal__      only those whose path ends in _formal
+```
+
+A pattern without `/` is matched against the file name, in any folder. A
+pattern with `/` is matched against the path below the wildcard folder. A file
+that an earlier wildcard folder overrides is pooled once, and `globals.yaml`
+and `aliases.yaml` are never pooled.
+
+Counts, tag filters, sequential picks, fallbacks and scopes all work on the
+pool: `__2$$hair*__`, `__hair*[long]__`, `__~hair*__`, `__hair*|short hair__`,
+`__@a:hair*__`. A pattern that matches nothing shows
+`[WILDCARD_NOT_FOUND: ...]` like any missing wildcard. A pattern that matches
+more than 2,000 files is refused with a warning rather than read; narrow it.
+
+### Names built at run time
+
+The name can come from a choice or a variable. It is resolved first, and the
+finished name is then looked up as usual:
+
+```text
+__{hair|eye}_color__
+$kind=outfits, __$kind__
+$kind=hair, __${kind}_styles__
+$n=2, __$n$$accessories__
+```
+
+Names are matched without regard to case or slash direction, so `__Color__`,
+`__color__` and `__COLOR__` are one wildcard and share one roll.
 
 ### Repeating a wildcard
 
@@ -164,6 +204,19 @@ variable:
 $c={red|blue}, $c shirt, $c pants
 ```
 
+Other forms of a choice:
+
+```text
+{25%red|blue|green}        red a quarter of the time; the rest share what is left
+{15%red|15%blue}           percentages below 100 leave a chance of nothing
+{2$$hat|gloves|boots}      exactly two, comma joined
+{1-3$$hat|gloves|boots}    one to three
+{~dawn|noon|dusk}          sequential: option number seed % count
+{long hair|}               an empty option is allowed
+```
+
+Choices nest, and a choice may hold a wildcard: `{__color__ dress|{red|blue} armor}`.
+
 A value that must contain a comma needs braces or quotes, because an
 undelimited assignment ends at the first comma:
 
@@ -188,6 +241,24 @@ preserving meaningful hyphens:
 ```text
 $pose=back-to-back, $pose.anima
 $character=fern_(sousou_no_frieren), $character.anima
+```
+
+The other display methods are `.upper`, `.lower`, `.title` and `.capitalize`.
+
+An underscore is a legal name character, so `$hair_style` is the variable
+`hair_style`, not `$hair` followed by `_style`. Braces mark where a name ends:
+
+```text
+$hair=silver, ${hair}_style, ${hair.upper}!
+```
+
+Use a default when a variable is unset or empty. Several fallbacks are tried in
+order, and each may be a literal or another variable:
+
+```text
+${hair|silver}
+${hair|$wig|bald}
+coalesce($hair, $wig, 'bald')
 ```
 
 Variables can be reused in conditionals:
@@ -271,6 +342,9 @@ Conditional negative text:
 ```text
 [neg_if:$style==photo]cartoon shading[/neg_if]
 ```
+
+When the condition is false the block adds nothing and is removed from the
+prompt.
 
 ## Prompt Functions
 
@@ -385,6 +459,14 @@ Disable trigger-word injection for one LoRA:
 <lora:style_model.safetensors:0.8 trigger=off>
 ```
 
+With `lora_tags_behavior` on Append or Prepend, the node adds a LoRA's
+activation tags to the prompt. It takes the first of these that has any:
+
+1. the activation tags saved for it in the LoRA Browser,
+2. `activation text`, `trainedWords` or `trigger_words` in its `.json` sidecar,
+3. the same keys in its `.civitai.info`,
+4. the twenty most frequent training tags stored in the file itself.
+
 LoRA aliases can be declared in `wildcards/aliases.yaml`:
 
 ```yaml
@@ -397,6 +479,22 @@ Then used as:
 ```text
 <lora:hero:0.8>
 ```
+
+A LoRA is found by its file name without extension, by its path below the
+loras folder with or without extension (`<lora:Qwen/name:1>`), in either slash
+direction and any case. One that cannot be found is reported as a warning,
+with the closest existing names.
+
+A wildcard can supply the file name, the strength, or both:
+
+```text
+<lora:__style_loras__:0.8>
+<lora:style_model__lora_strengths__>
+```
+
+Inside a LoRA tag, `__x__` is treated as a wildcard only when `x` names a
+wildcard file (or has a fallback). Otherwise it is part of the file name, so a
+LoRA called `style__v2__final` loads as written.
 
 Angle brackets are what actually loads a LoRA. There is also a bracket helper
 that only expands an alias into the angle-bracket form:
@@ -477,11 +575,53 @@ There is no fixed wildcard count. Wildcard filenames are used as semantic hints,
 while unknown fragments safely fall back to subject/detail content. LoRA and
 settings syntax are preserved for their later processing phases.
 
+## Text the engine must not touch
+
+`[raw]...[/raw]` passes its contents through exactly as written. Use it for
+anything that happens to look like Umi syntax:
+
+```text
+a robot saying [raw]{"status": "ok"}[/raw], __color__ lighting
+portrait [neg: [raw]{bad|worse}[/raw]]
+```
+
+### JSON prompts
+
+A prompt that is a valid JSON object or array keeps its structure. Only the
+string values are expanded; keys, numbers, booleans, brackets and spacing are
+left as typed:
+
+```text
+{
+  "scene": "__color__ room at {dawn|dusk}",
+  "items": [{"text": "Wait | what?", "box": [1, 2]}]
+}
+```
+
+The values are expanded together, in order, so a variable assigned in one
+value is available in the next, and `[neg: ...]` and `<lora:...>` inside a
+value work as usual. Three limits:
+
+- Give an assignment its braces or quotes (`$c={red|blue}`). An undelimited
+  one runs on into the next value.
+- Comments, `[section:]` and `[shuffle:]` must stay inside one value. If the
+  structure cannot be put back together the JSON is passed through unchanged
+  and a warning says so.
+- Text added outside the values (YAML `Prefix`/`Suffix`, LoRA trigger words) is
+  dropped, with a warning.
+
+## BREAK
+
+`BREAK` in capitals is kept as a chunk separator: commas and full stops around
+it are removed and it gets one space on each side. The word in lower or mixed
+case is ordinary text and is left alone.
+
 ## Comments
 
 In prompt text and wildcard `.txt` files:
 
-- `//` toggles comment mode until the next `//` or end of line.
+- `//` toggles comment mode until the next `//` or end of line. `//` straight
+  after a colon is kept, so `https://example.com` is not a comment.
 - A line starting with `#` is a comment.
 - A space followed by `#` starts an inline comment (`alpha # note` keeps
   `alpha`). A `#` without a preceding space is kept (`deep#blue` stays intact).
@@ -524,6 +664,24 @@ Autocomplete now discovers the same TXT/YAML/YML/CSV files and search roots as
 execution. `__@...__` suggestions remain TXT-only. The Wildcards browser shows
 source folders and duplicate sources; external collections and CSV files are
 read-only previews. Edit external files in their source folders, then Refresh.
+
+## Wildcard packs
+
+A pack is a zip of wildcard files plus the prompt that uses them, for handing a
+working prompt to someone else. In the Wildcards browser:
+
+- **Export pack** with a Wildcard Processor selected collects every wildcard
+  file its prompt can read, following `__name__`, patterns, `__@file__`,
+  `<[tags]>` and the references inside those files. With no node selected it
+  packs the folder of the open file. The dialog lists anything it could not
+  follow: missing files and names built at run time (`__$kind__`).
+- **Import pack** extracts into C-UMI's `wildcards/` folder with the same
+  relative paths, so every reference still resolves. A file that already
+  exists with different content is kept unless you confirm replacing it.
+
+`globals.yaml` and `aliases.yaml` are never packed or imported: they change how
+every prompt on the machine resolves. Only `.txt`, `.yaml`, `.yml` and `.csv`
+files are written on import.
 
 ## Keeping this reference honest
 

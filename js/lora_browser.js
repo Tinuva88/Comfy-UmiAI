@@ -475,7 +475,11 @@ regex:^SDXL.* - Regex search
     const query = this.parseSearchQuery(this.searchTerm);
 
     return list.filter((lora) => {
-      const name = (lora.filename || lora.name).toLowerCase();
+      // A LoRA is known by more than its file name: the nickname saved in the
+      // details panel and its Civitai title are how people remember it.
+      const name = [lora.filename || lora.name, lora.override?.nickname, lora.civitai?.name]
+        .filter(Boolean).join(" ").toLowerCase();
+      const pathName = (lora.filename || lora.name).toLowerCase();
       const activations = this.getActivationTags(lora);
       const tags = (lora.tags || []).concat(activations.tags).join(" ").toLowerCase();
       const activationText = activations.tags.join(" ").toLowerCase();
@@ -484,7 +488,7 @@ regex:^SDXL.* - Regex search
       // When pathFilter is empty, show all loras (root folder shows everything)
       if (this.pathFilter !== "") {
         const relativeFilter = this.pathFilter.replace(/^Lora\//, "").toLowerCase();
-        if (!name.startsWith(relativeFilter)) return false;
+        if (!pathName.startsWith(relativeFilter)) return false;
       }
 
       if (this.selectedFolders.size > 0) {
@@ -1415,7 +1419,9 @@ regex:^SDXL.* - Regex search
   createCardHTML(lora) {
     const activation = this.getActivationTags(lora);
     const previewUrl = this.getPreviewUrl(lora);
-    const cleanName = this.getCleanFileName(lora.filename || lora.name);
+    // A nickname saved in the details panel is the LoRA's display name there;
+    // the card kept showing the file name, as if the rename had not happened.
+    const cleanName = lora.override?.nickname || this.getCleanFileName(lora.filename || lora.name);
     const tags = activation.tags.slice(0, 20); 
     const tagHtml = tags.map((t) => `<span class="umi-lb-tag">#${this.escapeHtml(t)}</span>`).join("");
     const baseModel = lora.base_model || lora.civitai?.base_model || "";
@@ -1712,15 +1718,25 @@ regex:^SDXL.* - Regex search
       if (promptWidget) {
         let val = promptWidget.value || "";
         let newValue = val ? `${val}, ${loraText}` : loraText;
-        if (activation.tags.length) newValue = `${newValue}, ${activation.tags.slice(0, 3).join(", ")}`;
+        // The node appends a LoRA's activation tags itself unless its
+        // lora_tags_behavior is Disabled. Typing them into the prompt as well
+        // put every trigger word in the final prompt twice.
+        const nodeAddsTags = this.nodeAddsActivationTags(activeNode);
+        if (activation.tags.length && !nodeAddsTags) newValue = `${newValue}, ${activation.tags.slice(0, 3).join(", ")}`;
         promptWidget.value = newValue;
         if (promptWidget.callback) promptWidget.callback(newValue);
         app.graph.setDirtyCanvas(true, true);
-        this.showNotification(`Inserted`);
+        this.showNotification(activation.tags.length && nodeAddsTags ? "Inserted (the node adds the activation tags)" : "Inserted");
       }
     } else {
       this.copyText(loraText, "Copied");
     }
+  }
+
+  nodeAddsActivationTags(node) {
+    const behavior = node?.widgets?.find((w) => w.name === "lora_tags_behavior")?.value;
+    // Unknown (older node, widget hidden) keeps the previous insert behaviour.
+    return typeof behavior === "string" && behavior !== "Disabled";
   }
 
   findActiveUmiNode() {

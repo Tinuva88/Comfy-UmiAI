@@ -139,7 +139,7 @@ function checkHost() {
     }
 
     const registered = window.LiteGraph?.registered_node_types || {};
-    const wanted = ["UmiAIWildcardNode", "UmiSaveImage", "UmiPromptInspector"];
+    const wanted = ["UmiAIWildcardNode", "UmiSaveImage", "UmiPromptSyntaxLint"];
     const missing = wanted.filter((n) => !registered[n]);
     out.push({
         status: missing.length ? FAIL : PASS,
@@ -207,21 +207,35 @@ function checkTokens() {
     return out;
 }
 
-function checkPanels() {
+async function overlayStatus() {
+    try {
+        const response = await api.fetchApi("/umiapp/modules");
+        return (await response.json())?.optional || {};
+    } catch {
+        return {};
+    }
+}
+
+function checkPanels(overlays = {}) {
     const expected = [
         ["umiShowHelpModal", "User Guide", "function"],
         ["umiRunInspector", "Run Inspector", "show"],
+        ["umiWildcardBrowser", "Wildcards", "show"],
+        ["umiMossLayoutStudio", "MOSS Layout Studio", "show", "optional_moss"],
         ["umiPromptHistory", "Prompt History", "show"],
-        ["umiLoraBrowser", "LoRA Browser", "show"],
-        ["umiImageBrowser", "Image Browser", "show"],
-        ["umiDanbooruBrowser", "Danbooru Browser", "show"],
+        ["umiLoraBrowser", "LoRA Browser", "show", "optional_ui_tools"],
+        ["umiImageBrowser", "Image Browser", "show", "optional_ui_tools"],
+        ["umiDanbooruBrowser", "Danbooru Browser", "show", "optional_ui_tools"],
         ["umiSettingsDialog", "Settings", "show"],
     ];
-    const out = expected.map(([global, label, kind]) => {
+    const out = expected.map(([global, label, kind, overlay]) => {
         const value = window[global];
         const ok = kind === "function"
             ? typeof value === "function"
             : typeof value?.show === "function";
+        if (!ok && overlays[overlay] === "not installed") {
+            return { status: INFO, label, detail: `${overlay.replace("optional_", "")} overlay not installed` };
+        }
         return {
             status: ok ? PASS : FAIL,
             label,
@@ -370,7 +384,7 @@ async function collect() {
     return [
         ["Host", checkHost()],
         ["Design tokens", checkTokens()],
-        ["Panels", checkPanels()],
+        ["Panels", checkPanels(await overlayStatus())],
         ["Routes", await checkRoutes()],
         ["Settings", await checkSettings()],
         ["Editor", checkEditor()],

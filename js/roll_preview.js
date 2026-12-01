@@ -56,10 +56,18 @@ function makePanel() {
     const title = document.createElement("span");
     title.textContent = "Prompt preview";
     Object.assign(title.style, { fontWeight: "600", color: T.ink_strong, flex: "1" });
-    const badge = document.createElement("span");
-    badge.textContent = "No GPU required";
-    Object.assign(badge.style, { fontSize: "10px", color: COLORS.dim });
-    header.append(title, badge);
+    const variations = document.createElement("button");
+    variations.type = "button";
+    variations.textContent = "4 variations";
+    variations.title = "Roll the next four seeds and pick one";
+    Object.assign(variations.style, {
+        font: "inherit", fontSize: "10px", padding: "2px 8px", cursor: "pointer",
+        color: T.ink, background: "transparent",
+        border: `1px solid ${COLORS.rule}`, borderRadius: "6px",
+    });
+    header.append(title, variations);
+    wrap.umiTitle = title;
+    wrap.umiVariations = variations;
     const body = document.createElement("div");
     body.tabIndex = 0;
     body.setAttribute("aria-label", "Prompt preview results");
@@ -84,6 +92,9 @@ function ensurePanel(node) {
         hideOnZoom: false,
     });
     widget.umiEl = el.umiBody;
+    widget.umiTitle = el.umiTitle;
+    el.umiVariations.addEventListener("click", () =>
+        previewVariations(node).catch((error) => console.error("[UmiAI] Variations error:", error)));
     widget.umiHeight = 104;
     widget.computeSize = () => [node.size?.[0] ?? 300, widget.umiHeight];
     widget.options = { ...widget.options, getMinHeight: () => widget.umiHeight,
@@ -218,9 +229,10 @@ export function sanitizePinWidgets(node) {
     return repaired;
 }
 
-function paint(node, render, height = 104) {
+function paint(node, render, height = 104, title = "Prompt preview") {
     const widget = ensurePanel(node);
     if (!widget?.umiEl) return;
+    if (widget.umiTitle) widget.umiTitle.textContent = title;
     widget.umiEl.textContent = "";
     render(widget.umiEl);
     if (widget.umiHeight !== height) {
@@ -240,20 +252,104 @@ function widgetValue(node, name, fallback = undefined) {
     return widget ? widget.value : fallback;
 }
 
-async function previewRoll(node) {
+/** Which wildcard produced what: one line per fresh pick. */
+function picksSection(trace) {
+    const picks = (trace || []).filter((item) =>
+        item.type === "wildcard" && item.mode !== "cached" && item.wildcard);
+    if (!picks.length) return null;
+    const details = document.createElement("details");
+    details.style.marginTop = "7px";
+    const summary = document.createElement("summary");
+    summary.textContent = `Picks (${picks.length})`;
+    Object.assign(summary.style, {
+        color: COLORS.dim, fontSize: "10px", letterSpacing: "0.06em",
+        fontWeight: "600", textTransform: "uppercase", cursor: "pointer",
+    });
+    details.appendChild(summary);
+    for (const item of picks.slice(0, 60)) {
+        const scope = item.scope ? ` (${item.scope})` : "";
+        details.appendChild(line(`__${item.wildcard}__${scope} → ${item.result ?? ""}`,
+            item.mode === "missing" ? COLORS.error : COLORS.ink, { size: "11px" }));
+    }
+    if (picks.length > 60) details.appendChild(line(`… ${picks.length - 60} more`, COLORS.dim, { size: "11px" }));
+    return details;
+}
+
+function warningsSection(el, warnings) {
+    if (!warnings?.length) return;
+    const warn = label(`${warnings.length} warning${warnings.length === 1 ? "" : "s"}`);
+    warn.style.marginTop = "7px";
+    el.appendChild(warn);
+    warnings.forEach((w) => el.appendChild(line(String(w), COLORS.warn)));
+}
+
+async function fetchRoll(body) {
+    const response = await api.fetchApi("/umiapp/preview-roll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    return response.json();
+}
+
+/**
+ * Roll the next four seeds side by side. Clicking a row moves the seed widget
+ * to that seed and shows the full preview for it.
+ */
+async function previewVariations(node) {
     const requestId = node.__umiPreviewRequest = (node.__umiPreviewRequest || 0) + 1;
     const isCurrent = () => !node.__umiPreviewRemoved && node.__umiPreviewRequest === requestId;
-    const text = widgetValue(node, "text", "");
-    if (!String(text).trim()) {
+    if (!String(widgetValue(node, "text", "")).trim()) {
         paint(node, (el) => el.appendChild(line("Nothing to preview: the prompt is empty.", COLORS.dim)));
         return;
     }
+    paint(node, (el) => el.appendChild(line("Rolling four seeds…", COLORS.dim)));
 
-    paint(node, (el) => el.appendChild(line("Rolling…", COLORS.dim)));
+    const first = Number(widgetValue(node, "seed", 0)) || 0;
+    const seeds = [0, 1, 2, 3].map((offset) => first + offset);
+    let rolls;
+    try {
+        rolls = await Promise.all(seeds.map((seed) => fetchRoll(previewBody(node, seed))));
+    } catch (error) {
+        if (!isCurrent()) return;
+        paint(node, (el) => el.appendChild(line(`Preview failed: ${error.message}`, COLORS.error)));
+        return;
+    }
+    if (!isCurrent()) return;
 
-    const body = {
-        text,
-        seed: widgetValue(node, "seed", 0),
+    paint(node, (el) => {
+        el.appendChild(line("Click a roll to use its seed.", COLORS.dim, { size: "10px" }));
+        rolls.forEach((data, index) => {
+            const row = document.createElement("div");
+            row.tabIndex = 0;
+            row.setAttribute("role", "button");
+            Object.assign(row.style, {
+                marginTop: "6px", padding: "6px 8px", cursor: "pointer",
+                border: `1px solid ${COLORS.rule}`, borderRadius: "8px",
+            });
+            row.appendChild(line(`seed ${seeds[index]}`, COLORS.dim, { size: "10px" }));
+            row.appendChild(data?.success
+                ? line(data.prompt || "(empty)", COLORS.ink)
+                : line(data?.error || "Unknown error", COLORS.error));
+            const choose = () => {
+                const widget = node.widgets?.find((w) => w.name === "seed");
+                if (widget) {
+                    widget.value = seeds[index];
+                    widget.callback?.(seeds[index]);
+                }
+                previewRoll(node).catch((error) => console.error("[UmiAI] Roll preview error:", error));
+            };
+            row.addEventListener("click", choose);
+            row.addEventListener("keydown", (event) => { if (event.key === "Enter") choose(); });
+            el.appendChild(row);
+        });
+    }, 330, "Four variations");
+}
+
+function previewBody(node, seed) {
+    return {
+        text: widgetValue(node, "text", ""),
+        seed,
         prompt_profile: widgetValue(node, "prompt_profile"),
         prompt_preset: widgetValue(node, "prompt_preset"),
         preset_placement: widgetValue(node, "preset_placement"),
@@ -267,15 +363,22 @@ async function previewRoll(node) {
         width: widgetValue(node, "width"),
         height: widgetValue(node, "height"),
     };
+}
+
+async function previewRoll(node) {
+    const requestId = node.__umiPreviewRequest = (node.__umiPreviewRequest || 0) + 1;
+    const isCurrent = () => !node.__umiPreviewRemoved && node.__umiPreviewRequest === requestId;
+    const body = previewBody(node, widgetValue(node, "seed", 0));
+    if (!String(body.text).trim()) {
+        paint(node, (el) => el.appendChild(line("Nothing to preview: the prompt is empty.", COLORS.dim)));
+        return;
+    }
+
+    paint(node, (el) => el.appendChild(line("Rolling…", COLORS.dim)));
 
     let data;
     try {
-        const response = await api.fetchApi("/umiapp/preview-roll", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
-        data = await response.json();
+        data = await fetchRoll(body);
     } catch (error) {
         if (!isCurrent()) return;
         paint(node, (el) => el.appendChild(line(`Preview failed: ${error.message}`, COLORS.error)));
@@ -334,13 +437,44 @@ async function previewRoll(node) {
             el.appendChild(line(data.negative, COLORS.negative));
         }
 
-        if (data.warnings?.length) {
-            const warn = label(`${data.warnings.length} warning${data.warnings.length === 1 ? "" : "s"}`);
-            warn.style.marginTop = "7px";
-            el.appendChild(warn);
-            data.warnings.forEach((w) => el.appendChild(line(String(w), COLORS.warn)));
-        }
+        warningsSection(el, data.warnings);
+        const picks = picksSection(data.trace);
+        if (picks) el.appendChild(picks);
     }, 230);
+}
+
+/**
+ * Show what a real run resolved to. The node's own output is the only place
+ * this is visible without wiring a text display node, and it makes the run
+ * lockable: "keep the prompt of the image I just made".
+ */
+function paintExecuted(node, output) {
+    const prompt = output?.umi_text?.[0];
+    if (typeof prompt !== "string") return;
+    node.__umiPreviewRequest = (node.__umiPreviewRequest || 0) + 1;
+    const negative = output.umi_negative?.[0] || "";
+    const seed = Number.parseInt(output.umi_seed?.[0], 10);
+    const pinned = pinnedText(node);
+    if (!pinned) {
+        node.__umiLastRoll = {
+            prompt,
+            frozenPrompt: output.umi_frozen?.[0] || prompt,
+            negative,
+            seed,
+        };
+    }
+    paint(node, (el) => {
+        el.appendChild(line(pinned ? `seed ${seed}  ·  locked` : `seed ${seed}`, COLORS.dim, { size: "10px" }));
+        el.appendChild(label("Prompt"));
+        el.appendChild(line(prompt || "(empty)", COLORS.ink));
+        if (negative) {
+            const neg = label("Negative");
+            neg.style.marginTop = "7px";
+            el.appendChild(neg);
+            el.appendChild(line(negative, COLORS.negative));
+        }
+        warningsSection(el, output.umi_warnings);
+    }, 230, "Last run");
 }
 
 app.registerExtension({
@@ -371,6 +505,12 @@ app.registerExtension({
             sanitizePinWidgets(this);
             refreshPinLabel(this);
             paintIdle(this);
+        };
+
+        const onExecuted = nodeType.prototype.onExecuted;
+        nodeType.prototype.onExecuted = function (output) {
+            onExecuted?.apply(this, arguments);
+            paintExecuted(this, output);
         };
 
         const onRemoved = nodeType.prototype.onRemoved;

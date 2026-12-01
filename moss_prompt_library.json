@@ -1,0 +1,315 @@
+{
+  "comics": {
+    "guidance": "A full comic page or strip told across the fixed panels. Human characters are adults with adult proportions unless the user says otherwise.",
+    "shared": {"premise": ["a delivery reaches the wrong door, but the recipient was secretly expecting it", "someone sneaks a midnight snack and is caught by the cat", "a robot finally folds a paper crane after many failures", "two rivals reach for the last umbrella in a shop during a downpour", "a detective notices wet footprints leading up the wall", "a witch's tidying spell goes slightly wrong", "a fisherman hooks something huge that turns out to be friendly", "a commuter chases a runaway hat across a busy square", "an old mechanic secretly repairs a stranger's bicycle overnight", "a dramatic duel is interrupted by rain and the duellists share an awning", "a chef's soufflé rises far too much", "a ghost fails to scare a sleepy night-shift worker", "a pilot makes an emergency landing in a sunflower field", "a librarian silently battles a noisy pigeon in the reading room", "a gardener grows one enormous pumpkin and must get it through the door"], "lead_character": ["a tall courier with a red scarf and a battered messenger bag", "a short-haired mechanic in oil-stained blue overalls", "an elderly witch with round glasses and a green cardigan", "a nervous office worker in a suit one size too big", "a stern grey cat with a torn ear", "a small robot with a dented kettle-shaped head", "a broad-shouldered chef with a tall white hat", "a retired detective in a beige raincoat", "a cheerful fisherwoman in yellow oilskins", "a lanky ghost in a sheet with mismatched socks"], "setting": ["a cramped city apartment", "a seaside town", "a busy train station", "a forest village", "a space-station canteen", "a rooftop at night", "a market square", "a mountain road", "a small bakery"], "tone": ["gentle comedy", "deadpan humour", "tense suspense", "warm and wistful", "slapstick action"]},
+    "genres": {
+      "manga page": {"medium": "black-and-white manga page", "reading": "rtl", "meta": ["manga", "comic"], "layouts": ["tall-side-stack", "stair-5", "wide-top-3", "grid-2x3"], "technique": ["black ink with grey screentone shading", "dense blacks with speed lines and impact effects", "clean thin linework with sparse tones"]},
+      "yonkoma": {"medium": "yonkoma gag strip", "reading": "rtl", "meta": ["manga", "comic", "4koma"], "layouts": ["yonkoma"], "tone": ["gentle comedy", "deadpan humour"], "technique": ["simple rounded character designs with clean lines and light screentone", "simplified cartoon adults with adult proportions and expressive faces"]},
+      "colour manga page": {"medium": "full-colour manga page", "reading": "rtl", "meta": ["manga", "comic"], "layouts": ["tall-side-stack", "wide-top-3", "stair-5"], "technique": ["crisp lineart with bright cel-shaded digital colour", "soft watercolour-like digital colour under ink"]},
+      "american comic page": {"medium": "American comic book page", "reading": "ltr", "meta": ["comic"], "layouts": ["wide-top-3", "grid-2x3", "stair-5", "grid-2x2"], "technique": ["bold brush inks with flat colour and halftone dots", "heavy spot blacks with saturated digital colour"]},
+      "european comic page": {"medium": "European bande dessinée page", "reading": "ltr", "meta": ["comic"], "layouts": ["grid-2x3", "wide-top-3", "wide-bottom-3"], "technique": ["ligne claire: even clean outlines with flat colours and no hatching", "detailed backgrounds with soft watercolour colouring"]},
+      "newspaper strip": {"medium": "newspaper comic strip", "reading": "ltr", "meta": ["comic"], "layouts": ["strip-3", "strip-4"], "tone": ["gentle comedy", "deadpan humour"], "technique": ["simple brush lines with flat colour", "black-and-white pen lines with grey tone"]},
+      "webtoon": {"medium": "vertical webtoon strip", "reading": "ltr", "meta": ["webtoon", "comic"], "layouts": ["webtoon-3"], "technique": ["soft digital colouring with glow and gradients", "clean lineart with cel shading and painted backgrounds"]},
+      "graphic novel page": {"medium": "graphic novel page", "reading": "ltr", "meta": ["comic"], "layouts": ["wide-top-3", "grid-2x2", "tall-side-stack", "two-tier-5"], "tone": ["tense suspense", "warm and wistful"], "technique": ["muted painted colour over loose ink", "heavy shadows in a restricted palette"]}
+    }
+  },
+  "panel_layouts": {
+    "yonkoma": {"orientation": "portrait", "panels": [[1.5, 0, 10.5, 3], [1.5, 3, 10.5, 6], [1.5, 6, 10.5, 9], [1.5, 9, 10.5, 12]]},
+    "strip-3": {"orientation": "landscape", "panels": [[0, 0, 4, 12], [4, 0, 8, 12], [8, 0, 12, 12]]},
+    "strip-4": {"orientation": "landscape", "panels": [[0, 0, 3, 12], [3, 0, 6, 12], [6, 0, 9, 12], [9, 0, 12, 12]]},
+    "grid-2x2": {"orientation": "any", "panels": [[0, 0, 6, 6], [6, 0, 12, 6], [0, 6, 6, 12], [6, 6, 12, 12]]},
+    "grid-2x3": {"orientation": "portrait", "panels": [[0, 0, 6, 4], [6, 0, 12, 4], [0, 4, 6, 8], [6, 4, 12, 8], [0, 8, 6, 12], [6, 8, 12, 12]]},
+    "wide-top-3": {"orientation": "any", "panels": [[0, 0, 12, 5], [0, 5, 6, 12], [6, 5, 12, 12]]},
+    "wide-bottom-3": {"orientation": "any", "panels": [[0, 0, 6, 7], [6, 0, 12, 7], [0, 7, 12, 12]]},
+    "tall-side-stack": {"orientation": "portrait", "panels": [[0, 0, 5, 12], [5, 0, 12, 4], [5, 4, 12, 8], [5, 8, 12, 12]]},
+    "stair-5": {"orientation": "portrait", "panels": [[0, 0, 7, 4], [7, 0, 12, 4], [0, 4, 12, 7], [0, 7, 5, 12], [5, 7, 12, 12]]},
+    "two-tier-5": {"orientation": "landscape", "panels": [[0, 0, 6, 6], [6, 0, 12, 6], [0, 6, 4, 12], [4, 6, 8, 12], [8, 6, 12, 12]]},
+    "webtoon-3": {"orientation": "portrait", "panels": [[0.5, 0, 11.5, 3.4], [0.5, 4.3, 11.5, 7.7], [0.5, 8.6, 11.5, 12]]}
+  },
+  "references": [
+    {"title": "Blue Hour Repair", "grounded": true, "text": "Graphic-novel illustration of a bicycle repairer closing a street workshop. Angular black shadows stretch from the shutters, and a muted teal-and-ochre palette unifies tools and pavement. Expressive contour lines give the architecture a slightly crooked human character."},
+    {"title": "Market of Small Wonders", "grounded": false, "text": "European-comic illustration of a canal market where vendors sell bottled weather. Clear, even ink outlines contain flat pastel colours. A customer examining a tiny thundercloud anchors the busy scene, with carefully separated boats, awnings and background windows."},
+    {"title": "Ink Witness", "grounded": true, "text": "A black-and-white manga illustration shows an adult detective crouching beside a wet shoeprint. A low viewpoint places the print large in front of the figure. Dense black coat shapes, dry-brush floor marks and sparse screentone establish depth. No speech balloons or lettering."},
+    {"title": "Wrong Door", "grounded": true, "text": "Black-and-white yonkoma. Summary: a tall courier with a red scarf and a battered messenger bag, drawn with simple rounded shapes and light screentone. Panel 1, wide: she rings at a green door holding a cake box. Panel 2: an elderly man in a striped bathrobe opens it, puzzled. Panel 3, close-up: she checks the address label, a sweat drop on her temple. Panel 4: the man eats the cake on the doorstep while she stares; dialogue \"Happy birthday to me.\""},
+    {"title": "Overnight Fix", "grounded": true, "text": "Graphic novel page in muted painted colour over loose ink. Summary: a stooped old mechanic with a white moustache, green cardigan and flat cap. Panel 1, wide: a rainy street at night, a bicycle with a bent wheel chained to a lamppost. Panel 2, tall: the mechanic kneels beside it with a torch in his teeth. Panel 3, close: his hands straighten the spokes. Panel 4: morning, the owner finds the bicycle repaired with a small paper note tied to the handlebar; silent."}
+  ],
+  "polish_examples": {
+    "photo": [
+      "A candid snapshot photograph of three adult friends crowded around a small kitchen counter at a house party. A woman in her thirties with a cropped black bob laughs with her eyes squeezed shut while a heavy-set man in a grey hoodie reaches past her for a bottle. Direct on-camera flash flattens their faces and throws hard shadows onto mustard-yellow cabinets, leaving the hallway behind them black. The horizon tilts slightly, a blurred shoulder intrudes at the left edge, and colour-negative grain covers everything.",
+      "An environmental portrait photograph of a grey-haired locksmith in his sixties seated inside a narrow kiosk lined with hundreds of brass key blanks on hooks. He looks straight into the lens, reading glasses pushed up on his forehead, sleeves rolled to the elbow. Soft window light from the left models his weathered face while a warm desk lamp below catches the metal dust on his fingertips. Medium-format colour film with gentle grain, natural skin texture and a shallow fall-off into the cluttered shelves.",
+      "A wildlife photograph of a red fox trotting across an empty supermarket car park at night, one front paw lifted mid-step. Orange sodium lamps paint the wet tarmac and leave a thin rim of light along its fur and tail. Shot low from kerb height with a long telephoto lens, faded white parking lines lead toward a dark hedge, and the background lamps melt into soft amber discs.",
+      "A macro photograph of a small beetle walking along the torn edge of a dry leaf. The low viewpoint places its front legs and antennae in the narrow plane of focus while the far edge of the leaf falls soft. Diffuse light from above reveals the ridged wing cases and the brittle fibres of the leaf. The insect remains small in relation to the leaf, with natural muted browns and a dark green background.",
+      "A black-and-white silver-gelatin photograph of folded linen on a wooden chair. A window outside the left edge sends a broad soft highlight across the nearest fold. The seat occupies the lower third and the chair back makes a simple vertical structure behind it. Pale fabric holds delicate grey values while the underside of the seat settles into a dense black, with fine grain and a slightly uneven paper border.",
+      "A Hi8 camcorder still of an adult gardener carrying a potted fern across a tiled courtyard. The figure is caught mid-step near the right edge, leaving the open doorway and watering cans readable behind her. Overcast daylight produces broad soft shadows. Slight interlacing along the moving arm, muted colour, tape noise and a soft lens describe an ordinary handheld recording.",
+      "A polarised-light micrograph of overlapping mineral crystals in a thin rock section. Angular grains fill the field, with fine fractures crossing their edges and a few small dark inclusions. Transmitted light reveals sharply divided interference colours inside the crystal boundaries. The image is flat and evenly focused across the specimen, without a horizon or environmental background.",
+      "A video-call screenshot of an adult bookbinder seated in a workshop, holding a repaired volume beside his face. The main tile fills the portrait screen and a smaller self-view sits in its upper corner. Soft window light falls across the caller and the shelves behind him. A translucent row of simple call icons lies at the bottom, while mild compression softens the camera image without blurring the interface.",
+      "An architectural photograph of a modest brick library beside a paved square. The camera faces its corner from across the pavement, keeping the vertical edges upright while the two facades recede naturally. Soft daylight separates the warm brick, pale mortar and dark recessed doorway. The wide view includes the complete building and a narrow strip of ground, with restrained colour and detail in the window reflections.",
+      "An editorial still-life photograph of a weathered brass compass resting beside its open leather case. The objects sit toward the left of a pale tabletop with ample empty space to the right. A large side light makes a soft elongated shadow and narrow reflections along the brass rim. Scratches, tarnish and worn stitching remain visible without exaggerated sharpness."
+    ],
+    "anime": [
+      "An anime film still of an adult courier waiting beside planters on an empty elevated station platform at blue hour. She wears a long olive raincoat and a battered canvas messenger bag, one hand resting on the railing. Clean character outlines and two-tone cel shading keep her crisp against a softly painted city of lit windows below. A vending machine casts the only warm glow across the cool blue concrete, and wide, quiet staging leaves open sky above her.",
+      "A colour manga illustration of an adult florist in a green apron carrying a tall bundle of cherry branches through a narrow shop. Warm apricot washes sit beneath crisp ink contours, and blossoms overlap her shoulder in readable layers. Cool lavender shadows define the aisle of buckets behind her, while fine hatching describes the wooden floorboards and the light from the doorway.",
+      "An anime key visual of an adult traveller stepping onto a suspended stone bridge above a misty valley, wind pulling a long rust-red coat into a strong diagonal. A low angle sets the figure against towering pale clouds. Controlled line weight separates the character from a richly painted background of waterfalls and pines, sharp cel-shadow shapes keep the costume readable, and soft rim light outlines the hair.",
+      "A watercolour anime illustration of an adult botanist in a blue work coat examining a sprig of leaves. Her hands and the sprig sit near the centre while a few loosely painted pots recede behind her. Fine broken outlines define the face and fingers. Transparent green washes gather along wet edges, pale blue pigment blooms through the coat, and untouched paper carries the light.",
+      "A black-and-white manga illustration of an adult mechanic crouching beside a damaged bicycle. The view stays low enough to separate the front wheel, the mechanic's hands and the tool held against the axle. Tapered brush lines define the silhouette while small hatching marks distinguish metal from cloth. Sparse screentone sets the workshop wall back from the action.",
+      "An anime background painting of a quiet hillside tram stop after rain. The empty platform cuts diagonally through the foreground toward a small shelter. Painted roofs and trees step down into the distance, with puddles reflecting the pale sky. Broad soft brushwork handles the distant town while crisp edges on the railing keep the near space readable.",
+      "A semi-realistic anime illustration of an adult traveller resting beside a stone milestone. The traveller's drawn face and simplified hair shapes retain an anime design while the wool cloak, worn boots and mossy stone have carefully painted textures. Soft side light describes the seated pose. The composition leaves room around the hands and a clear path toward the distant road.",
+      "A colour manga illustration of an adult ceramic artist lifting a bowl from a shelf. The figure is seen in profile, one hand supporting the base and the other steadying the rim. Clean ink contours separate the overlapping arms and the narrow rows of pottery. Muted ochre and blue washes sit beneath the linework, with small unpainted highlights along the glazed surfaces.",
+      "An anime film still of a heron waiting beside a shallow stream. The bird stands off-centre with one leg folded and its long beak pointed toward the water. Simple cel-shadow shapes preserve the bird's clear silhouette against a softly painted bank of reeds. Diffuse daylight and small broken reflections give the scene a quiet, unhurried appearance.",
+      "A painterly anime illustration of an adult musician tuning a stringed instrument in a rehearsal room. A three-quarter view keeps the fretting hand, tuning peg and the instrument's body distinct. Loose brushstrokes describe the walls and clothing, while sharper accents settle around the face and fingers. A broad side light brings out the varnished wood without turning the scene into a photograph."
+    ],
+    "art": [
+      "A risograph print of a corner bakery opening at dawn, a shopkeeper in a white apron rolling up the shutter. Blue, coral and yellow spot inks overlap to make secondary colours in the windows and the pavement. Slight registration offsets leave thin pale gaps along the edges of shapes, and grainy, uneven ink coverage gives the sky a mottled texture while the shopkeeper stays clearly readable.",
+      "A LEGO brick build of a fog-bound fishing harbour at dawn, seen from a slightly raised angle. Studded tan and grey bricks form the quay, minifigure sailors in white caps stand along the jetty, and small brick-built trawlers rest on transparent blue plates. Soft morning light glints on the glossy plastic, visible seams run between every piece, and white mist drifts low between the boats.",
+      "A graphite drawing of a folded canvas satchel on a low stool. The view is slightly elevated so the open flap and overlapping straps remain separate. Fine hatching follows the fabric folds while softer rubbed graphite describes the interior shadow. The stool is drawn with spare hard edges, and visible paper grain breaks the darker tones.",
+      "An isometric pixel-art diorama of a small rooftop garden. Square beds, a water tank and a narrow path make a clear arrangement inside the roof parapet. Limited green, clay and slate colours separate plants from masonry. Stepped outlines, deliberate pixel clusters and a few dithered shadows keep every surface consistent with the small grid.",
+      "A cut-paper theatre artwork of a mountain railway passing between two steep slopes. The train and track occupy the front layer, with overlapping ridges stepping toward a pale paper sky. Low side light casts thin shadows between the layers. Hand-cut edges, folded supports and matte coloured card make the construction visible.",
+      "A stained-glass panel of a kingfisher perched above reeds. Thick dark lead lines divide the bird, water and plants into readable shapes. Blue and orange glass preserves the bird's colours while green and pale amber pieces fill the surrounding space. Backlight passes through uneven glass, revealing small bubbles and changes in thickness.",
+      "A cutaway technical illustration of a compact mechanical clock. The front casing is partly removed, exposing gears, a spring barrel and a pendulum arranged along consistent axes. Thin ink lines describe the assembly with restrained grey and brass washes. The parts remain connected and clearly separated, with no labels or decorative machinery added.",
+      "A sculptural digital artwork of a quartz tree rooted in a dark stone base. The three-quarter view shows the branching structure without merging its tips. A broad side light refracts through translucent facets while the opaque stone remains subdued. Small internal fractures and variations in clarity make the crystalline material legible.",
+      "A handwoven tapestry of a harbour with three fishing boats. Large stepped shapes define the quay, hulls and reflected water while smaller changes in yarn colour suggest ropes and windows. Cream, indigo and rust threads interlock across the surface. A shallow fold at one edge catches soft light and reveals the weave as a physical textile."
+    ],
+    "painting": [
+      "A thick impasto oil painting of an old fisherman with a white beard mending a green net on a harbour wall at dusk. He sits on an upturned crate, gulls resting on the iron bollards behind him. Low warm sun from the left lights his weathered face and the wet stone while the harbour water turns violet. Palette-knife ridges of paint catch the light, colours sit in broken strokes, and bare primed canvas shows at the ragged edges.",
+      "A Caravaggesque Baroque oil painting of an elderly fishmonger weighing a silver eel on a brass scale. In the manner of Artemisia Gentileschi. He leans close to the picture plane, the scale tipped toward the viewer, the rest of the stall swallowed by darkness. A single hard light from the upper left strikes his creased forehead, rolled linen sleeve and the wet eel, then falls abruptly into black. Umber shadow holds small notes of blood red and ochre. Smoothly blended modelling gives way to crisp highlights on the brass, and canvas texture shows through the thin shadows beneath a darkened, finely cracked varnish.",
+      "An Impressionist pastel painting of a woman in her forties pegging white sheets to a line in a windy orchard. She stands off-centre to the right with her arms raised, the billowing sheets filling the left half of the frame. Hazy morning light dissolves every edge; the shadows in the cloth turn lilac and pale blue while the grass glows yellow-green. Short, broken strokes of unblended pastel sit side by side with no hard outlines. Warm toned paper shows between the strokes, and powdery pigment rests on the raised paper tooth.",
+      "A Chinese shan shui ink wash painting of a lone traveller leading a mule across a plank bridge beneath towering peaks. In the manner of Guo Xi. The figure is tiny in the lower third while layered mountains climb toward the top edge, each ridge separated by bands of untouched mist. Ink moves from dense black in the near pines to pale grey in the farthest cliffs. Textured strokes describe rock faces and twisted trunks, and the absorbent paper feathers the edges of the wettest marks.",
+      "A High Renaissance fresco of an adult commuter waiting on a railway platform beneath a large station clock. The commuter stands at the apex of a calm triangular arrangement, framed by painted columns and an arched iron roof drawn in exact perspective. Soft, even light from the left models the long coat and folded newspaper as broad sculptural volumes. Chalky blues, rose and ochre fill the scene. The modern platform is painted with the same idealised calm as the figure, and faint seams between each day's section of plaster cross the matte, slightly worn surface.",
+      "A Rococo spray-paint mural of a skateboarder caught in mid-air above a concrete bowl. The rider sweeps diagonally across a long wall, framed by feathery, frothy clouds of foliage. Soft golden light with no harsh shadows falls on powder-pink, sky-blue and cream. Delicate, flushed colour and decorative flourishes are rendered in soft aerosol gradients with crisp stencil edges. Fine overspray haloes surround each shape, and thin drips run down from the heaviest passages over the rough concrete.",
+      "A Fauvist oil painting of a fishing harbour at noon, three wooden boats moored against a stone quay. A frontal view divides the scene into strong colour planes: vermilion hulls, an emerald quay and a cobalt sea. Light exists only as hot colour, so the shadows under the boats turn violet and green. Pure colour sits straight from the tube in loose, vigorous strokes, and bare canvas shows between them across a matte, lightly primed surface.",
+      "An environment concept-art digital painting of a terraced city carved into a desert canyon wall. A tiny caravan on the canyon floor gives the scale, while terraces, bridges and hanging gardens rise in layered silhouettes toward a bright sky. Atmospheric haze lightens each distant tier; a warm focal light catches the central stair. Muted teal shadows contrast with orange stone. Bold value blocking gives way to refined detail around the stair, and textured brush stamps remain visible in the shadows.",
+      "A Persian miniature painting of a royal hunt across rolling hills, riders in patterned robes pursuing gazelles. The scene rises in stacked tiers seen from several viewpoints at once, with a flowering plane tree at the top. Even, shadowless light shows lapis blue, vermilion and gold in flat, jewel-like areas. Tiny precise figures, saddle cloths and tufts of grass are described with very fine brushes, and the burnished paper ends at ruled gold margins.",
+      "A Golden Age storybook ink and watercolour illustration of a badger innkeeper carrying a tray of mugs down a crooked staircase. Gnarled beams with face-like knots frame the badger from a low, close viewpoint. Warm lantern light pools on the steps while muted sepia, olive and rust fill the corners. Sinuous ink lines define fur, wood grain and the tilted mugs over transparent washes, and the warm, slightly textured paper shows beneath the softly pooled colour."
+    ],
+    "game": [
+      "A 16-bit console video-game screenshot of an adult knight in dented blue armour standing at the mouth of a forest cave. In the manner of Secret of Mana. The knight is a small sprite just left of centre, sword lowered, with layered parallax pines stepping back into a banded orange-to-violet sunset sky. Short dithered shadows sit under the knight and each tree. Every sprite is shaded with four or five tones per colour on a 16-pixel tile grid at 256 by 224, and the hard pixels sit under soft CRT scanlines with a faint glow on the brightest sky band.",
+      "A PS1-era low-poly video-game screenshot of an adult courier in a yellow rain jacket crossing a concrete loading yard at dusk. Seen from a high third-person view, the courier is a blocky figure whose face is a few textured polygons. Baked vertex lighting fades from orange near a lamp post to murky green at the walls, and distance fog swallows the far side of the yard. Tiny unfiltered textures swim and warp across the large ground triangles, edges jitter, and ordered dithering stipples the gradients across the 320 by 240 frame.",
+      "An N64-era video-game screenshot of a red-roofed windmill on a round grassy hill beside a lake. The windmill sits slightly right of centre in a high, wide view, its blades simple flat planes. Thick blue-white distance fog blends the far shore into the sky, and smooth Gouraud shading rounds the hill. Low-resolution grass and brick textures are smeared by bilinear filtering, and the whole 320 by 240 frame is soft and slightly blurry.",
+      "A cel-shaded video-game screenshot of an adult fisherman in an orange oilskin coat hauling a net on a wooden jetty. The fisherman stands on the left third, the sea stretching to a bright horizon under puffy clouds. Hard two-tone shading splits the coat into bright orange and a flat rust shadow, swirled white wind lines curl over the water, and clean bold silhouettes stand against saturated ocean blue. The frame is crisp, with slight aliasing along the ropes.",
+      "A photoreal AAA video-game screenshot of a grey-haired ranger in a waxed canvas jacket leading a horse along a pine forest trail after rain. The ranger walks on the left third in a third-person view, the trail winding away behind. Low sunlight pushes volumetric shafts between the trunks and bounced light warms the wet bark. Photogrammetry-detailed mud, individually rendered hair strands and simulated cloth sit in real-time fog, finished with restrained colour grading and a subtle in-engine grain filter.",
+      "A triple-A video-game photo-mode capture of an adult samurai in a weathered red cloak standing in a field of pampas grass at sunset. The samurai fills the right half in a close three-quarter portrait. A virtual 85mm lens at f/1.8 melts the hills into soft orange blur, while golden backlight rims the frayed edge of the cloak and the drifting seed heads. Photo-mode film grain and a gentle vignette finish the in-engine render of skin, cloth and lacquered armour.",
+      "A video-game key art illustration of an adult explorer in a patched leather coat standing on a cliff above a jungle valley of overgrown towers. In the manner of Horizon Zero Dawn. The explorer is large on the right third, coat lifting in the wind, while the valley opens on the left in layers of haze. Strong warm backlight draws a bright rim around the figure against a teal sky. Polished digital painting sharpens the costume stitching and buckles and dissolves into painted atmosphere toward the edges.",
+      "A visual-novel video-game event CG of an adult librarian in a cream cardigan leaning on a windowsill in an empty reading room at sunset. She fills the right half of the full-screen illustration, turned toward the viewer with a soft smile. Warm orange light streams through the tall window and lays long shadows across the desks. Clean anime line art, soft cel shading and glossy highlights in her eyes sit over a detailed painted background, with gentle bloom on the brightest glass.",
+      "A monochrome Game Boy video-game screenshot of a small lighthouse on a rocky point beside the sea. The lighthouse is a simple sprite near the centre, rows of wave tiles below and plain sky above. The whole 160 by 144 screen is drawn in four shades of olive green, the darkest for outlines and shadows, with patterned dither tiles for the rocks. A visible pixel grid and faint LCD ghosting give the flat frame its handheld look.",
+      "A 1980s painted video-game box art illustration of an adult commando in a sleeveless green vest leaping across a jungle river. The figure fills most of the portrait cover in a dramatic foreshortened pose, a burning fortress far behind. Hard light from the left and an airbrushed orange glow model the muscles in bold, slightly off-model anatomy. The gouache highlights are crisp, and the printed cardboard shows faint colour misregistration and matte paper grain.",
+      "An isometric pixel-art tactics video-game screenshot of an adult archer in a faded green hood standing on a stepped stone rampart. In the manner of Final Fantasy Tactics. The archer is a small sprite on a single tile, the battlefield blocks dropping away into empty space at the edges of the map. Low evening light warms one face of every block while the other stays cool slate. Restrained, desaturated pixel shading and clean two-to-one diagonals keep the crisp, unfiltered frame readable."
+    ]
+  },
+  "polish_guidance": {
+    "anime": "The draft describes one drawn anime or manga illustration, never a photograph, a 3D render or a comic page with panels or speech balloons. Keep the style name, medium noun and any 'In the manner of' artist or studio names exactly. Keep a named character's identity, outfit and features, and keep any LoRA trigger words exactly as written. Describe line weight and line quality, then the shading: flat cel shadow shapes, soft painted gradients or, for black-and-white manga, solid blacks, hatching and screentone, turning any named colours into black, white and grey tone values. Describe the setting only as far as the draft does, without adding characters. Use no camera, lens, focus, depth-of-field, exposure, render or resolution words. The negative prompt lists photographic and 3D looks such as photograph, photorealistic skin, 3D render and smooth CGI, and never the style's own traits.",
+    "painting": "The draft describes a painting. Describe the finished painted image, never a photograph of a real scene. Keep the style name, medium noun and any 'In the manner of' artist names exactly. Describe light, colour and form the way this style paints them, such as tenebrist darkness, broken colour or flat decorative shapes, and keep the style's period technique even for a modern or fantastical subject. Give about a third of the caption to the paint itself: marks, edges, paint thickness, layering, support and ground, and end on the painted surface. Use no camera, lens, focus, depth-of-field, exposure, render or resolution words. Unless the style is photorealist, hyperrealist or digital, the negative prompt lists photographic and 3D looks such as photograph, photorealistic skin, 3D render and smooth CGI, and never the style's own traits.",
+    "photo": "The draft describes one real photograph or camera image, never a painting, illustration or 3D render. Keep the photo type, device, lens, focal length, aperture, shutter, film stock or sensor and any LoRA trigger words exactly, and describe what they visibly do: depth of field and background blur, grain or sensor noise, frozen or blurred motion, flare, halation, distortion and compression. Describe light by its direction, hardness and colour temperature and the shadows it casts. Keep a named person's identity, clothing and features, give skin, fabric and surfaces real texture, and add no people or objects the draft does not imply. Use no painterly, illustrated, rendered or digital-art words. The negative prompt lists painting, illustration, CGI, 3D render and plastic or airbrushed skin, and never the look the draft asks for, such as grain, blur, noise or low resolution.",
+    "game": "The draft describes one video-game image: an in-engine screenshot or cutscene frame, or a piece of game illustration such as key art, box art, splash art, concept art or a visual-novel CG. Keep the style name, medium noun and any 'In the manner of' game, studio or artist names exactly, and keep a named character's identity, outfit and features and any LoRA trigger words exactly as written. Name the rendering technology and describe what it visibly does: pixel grid, colour limits and dithering for sprites; polygon count, texture resolution, affine warping, filtering, fog and vertex lighting for early 3D; toon ramps and outlines for cel shading; materials, global illumination and post-processing for modern engines. Keep the era's resolution and artefacts, such as scanlines, jaggies, bloom or compression, and do not modernise them. A screenshot or cutscene frame is the flat full-screen image itself, with no physical screen, bezel, console, hands or room around it and no camera, lens, aperture or film words unless the draft is a photo-mode capture; in-engine effects the draft names, such as depth blur, bloom or a grain filter, stay. Frame an illustration as finished artwork, not as a screen. Add no HUD, health bars, menus, buttons, subtitles, logos, titles or other text. Describe the setting only as far as the draft does, without adding characters. The negative prompt lists looks the style would not have, such as photograph, photorealistic skin, modern high-resolution rendering for a retro style or pixel art for a 3D one, plus HUD, user interface, logo, watermark and text, and never the style's own artefacts."
+  },
+  "sexual_scenes": {
+    "guidance": "Intimate and sexual scenes ranging from vanilla to extreme fetishes, solo acts through orgies, consensual to non-consensual. Human characters are adults with adult proportions unless specified otherwise.",
+    "shared": {"intensity": ["vanilla", "light fetish", "moderate fetish", "heavy fetish", "extreme"], "consent": ["mutually enthusiastic", "hesitant consent", "dubious consent", "coerced", "non-consensual"], "participants": [{"count": 1, "label": "solo"}, {"count": 2, "label": "duo/couple"}, {"count": 3, "label": "trio/small group"}, {"count": "4+", "label": "orgy/multi-person"}], "body_parts": ["full body", "thighs and legs", "abdomen", "buttocks", "breasts/nipples", "genitalia", "vagina/clitoris", "penis/testicles", "anus/asshole"], "positions": ["missionary", "doggy-style", "cowgirl", "reverse cowgirl", "69/circling", "spooning", "on top/standing on legs", "wall mounted", "table/surface", "floor prone", "chair/desk edge", "against wall"], "settings": ["bedroom", "bathroom/shower/tub", "living room couch/chair", "kitchen counter", "dining table", "office desk/chair", "car seat", "bathtub", "shower stall", "outdoor patio/balcony", "park bench/grass", "beach sand/rock", "pool deck/hot tub"], "objects": ["pillows", "sheets", "blankets", "furniture (chair, desk, table)", "clothes/articles removed or used", "toys/devices", "lubricants/gel", "condoms", "harnesses/restraints", "blindfolds/masks"]},
+    "positions_database": {
+      "solo_positions": [
+        "standing in shower stall with water cascading down body, hand between thighs or cupping genitals against tiled wall background"
+      ],
+      "duo_positions": [
+        "missionary position on bed facing each other, bodies pressed together from chest to thighs",
+        "doggy-style on bed with front person's hips elevated by bent knees while rear partner approaches from behind",
+        "cowgirl position seated on edge of bathtub, front person straddling rear partner with hand supporting weight",
+        "reverse cowgirl position on bed, front person's thighs wrapped around rear partner's neck or shoulder",
+        "69/circling position seated on edge of bathtub with backs against tiled wall as heads lean toward partner's genitals",
+        "spooning in bedroom with one behind the other, front person's hand reaching around to touch lower back or hip",
+        "on top/standing on legs position standing together with back against bedroom wall, knees slightly bent"
+      ],
+      "trio_positions": [
+        "arranged together around bed frame with two on same side and one opposite, all bodies touching at waistline",
+        "seated together on floor in circle formation, knees drawn toward chest as hands explore between thighs of adjacent partner",
+        "standing around bathroom counter edge with backs against wall, legs spread slightly as water cascades down body"
+      ],
+      "orgy_positions": [
+        "arranged together around bed frame with bodies touching at waistline or lower torso",
+        "seated on floor in loose circle formation, knees drawn toward chest as hands move between thighs of adjacent partner",
+        "standing around bathroom counter edge with backs against wall and water cascading down body"
+      ]
+    },
+    "consent_spectrum": {
+      "mutually_enthusiastic": [
+        "Two people lying on bed together in missionary position embracing closely, bodies pressed together from chest to thighs",
+        "A pair spooning against headboard with one arm draped over partner's chest while other hand rests on outer thigh",
+        "Two figures seated facing each other at kitchen counter with bare legs pressed against countertop",
+        "A pair lying side-by-side together on couch in living room with one arm draped over partner's chest",
+        "Two people standing in shower stall facing each other with knees bent slightly as water cascades down body"
+      ],
+      "hesitant_consent": [
+        "One person standing inside bathroom stall against tiled wall, one knee bent with foot propped up, fingers working at entrance of vagina or base of penis",
+        "A solitary figure seated alone on wooden chair in dim room lighting, head tilted back slightly while hand moves rhythmically between parted legs",
+        "One person lying face-down alone on rug or carpeted floor, hips lifted off ground by hands planted behind"
+      ],
+      "dubious_consent": [
+        "A lone figure reclined against wall inside shower stall, water cascading down body while hand reaches between thighs",
+        "One adult seated alone on edge of bathtub, knees drawn up to chest then slowly lowered as fingers work between spread legs",
+        "A solitary figure standing alone with back against bedroom wall, one hand reaching between thighs while other holds phone or remote"
+      ],
+      "coerced": [
+        "One person lying alone on side of bed, legs bent toward chest and slightly spread apart, fingers moving at entrance of vagina or base of penis",
+        "A lone figure seated cross-legged alone on floor in dim room, hands between thighs with elbows resting on knees",
+        "One adult standing alone against bathroom counter edge, one hand working at genitals while other presses flat against wall"
+      ],
+      "non_consensual": [
+        "Two people bound together with soft silk ties at wrists and ankles while lying on bed sheets, bodies pressed together from chest to thighs",
+        "A pair blindfolded together against bathroom counter edge with backs against wall, legs spread slightly as water cascades down body"
+      ]
+    },
+    "objects_database": [
+      "pillows - soft cushioning under hips or between thighs for comfort during position",
+      "sheets - pulled back to expose midriff and create shadows along curves of form",
+      "blankets - draped loosely over lower body while hands work above or beside fabric edge",
+      "furniture (chair, desk, table) - used as surface with legs under table edge or seated on chair/desk edge"
+    ],
+    "intensity_levels": {
+      "vanilla_tender": [
+        "Two people lying on bed together in missionary position embracing closely, bodies pressed together from chest to thighs",
+        "A pair spooning against headboard with one arm draped over partner's chest while other hand rests on outer thigh",
+        "Two figures seated facing each other at kitchen counter with bare legs pressed against countertop"
+      ],
+      "light_fetish": [
+        "Two people in doggy-style on bedroom bed with front person's hips elevated by bent knees",
+        "A pair in cowgirl position seated on edge of bathtub, front person straddling rear partner",
+        "Two figures standing together in shower stall facing each other"
+      ],
+      "moderate_fetish": [
+        "Two people bound together with soft silk ties at wrists and ankles while lying on bed sheets",
+        "A pair blindfolded together against bathroom counter edge with backs against wall",
+        "Two figures in leather harnesses standing around bed frame"
+      ],
+      "heavy_fetish": [
+        "Two people bound tightly together with thick rope at wrists and ankles while kneeling on bed sheets",
+        "A pair gagged and blindfolded together against bathroom counter edge with backs against wall",
+        "Two figures in leather harnesses standing around bed frame, bodies touching at waistline or lower torso"
+      ],
+      "extreme": [
+        "Two people bound tightly together with thick rope at wrists, ankles, and torso while kneeling on bed sheets",
+        "A pair gagged, blindfolded, and bound together against bathroom counter edge with backs against wall",
+        "Two figures in leather harnesses standing around bed frame with rope bindings at wrists, ankles, and torso"
+      ]
+    },
+    "categories": {
+      "solo_self-pleasure_100_variations": [
+        "A single person alone on bedroom bed, lying on back with hand between spread thighs or cupping genitals, eyes closed in focus. Soft morning light filters through curtains as sheets pool around hips.",
+        "One adult standing inside bathroom stall against tiled wall, one knee bent with foot propped up, fingers working at entrance of vagina or base of penis, water running down from overhead fixtures.",
+        "A solitary figure seated alone on wooden chair in dim room lighting, head tilted back slightly while hand moves rhythmically between parted legs. Dark shadows soften edges around torso and thigh.",
+        "One person lying face-down alone on rug or carpeted floor, hips lifted off ground by hands planted behind, fingers working at entrance of vagina or base of penis from below with one leg bent.",
+        "A lone figure reclined against wall inside shower stall, water cascading down body while hand reaches between thighs. Steam and spray create soft diffusion around form.",
+        "One adult seated alone on edge of bathtub, knees drawn up to chest then slowly lowered as fingers work between spread legs. Warm pale light from nearby lamp casts soft glow across wet skin.",
+        "A solitary figure standing alone with back against bedroom wall, one hand reaching between thighs while other holds phone or remote in same room space. Dark shadows define the curve of spine and thigh.",
+        "One person lying alone on side of bed, legs bent toward chest and slightly spread apart, fingers moving at entrance of vagina or base of penis near lower abdomen. Sheets pulled back to expose midriff.",
+        "A lone figure seated cross-legged alone on floor in dim room, hands between thighs with elbows resting on knees, soft light from window creating gentle contrast along spine and thigh muscles.",
+        "One adult standing alone against bathroom counter edge, one hand working at genitals while other presses flat against wall. Water or condensation droplets visible on skin surface."
+      ],
+      "duo_intimate_100_variations": [
+        "Two people together on bedroom bed facing each other in missionary position, bodies pressed together from chest to thighs, hands interlaced at waistline. Soft overhead light creates gentle shadows between legs.",
+        "A pair side-by-side against headboard of bedroom bed, one leg draped over partner's thigh, fingers exploring skin along ribcage and hip. Dim warm glow from bedside lamp.",
+        "Two figures seated together on edge of bed facing each other, backs against pillows, thighs touching as hands move between spread knees toward inner thigh area. Soft shadow patterns across chest and stomach.",
+        "A pair spooning in bedroom with one behind the other, front person's hand reaching around to touch lower back or hip while rear person's arm supports weight of body.",
+        "Two people lying on all fours together facing each other between bed sheets, hands gripping mattress edge for support as bodies press together from thigh to waist. Soft light pools across backs and legs.",
+        "A pair seated at kitchen counter facing one another, bare legs pressed against countertop while hands explore skin along outer thighs or inner thigh area. Warm pendant light overhead.",
+        "Two figures on floor with knees bent toward chest in reverse cowgirl position, one behind the other as bodies align from lower back to hips. Soft shadows define curves of thigh and stomach.",
+        "A pair seated at office desk with legs under table edge, thighs pressed together against wood while hands move between spread knees or touch inner thigh area. Cool overhead lighting.",
+        "Two people lying side-by-side alone on couch in living room, one arm draped over partner's chest while other hand rests on outer thigh. Soft glow from TV screen creates ambient light.",
+        "A pair seated together against bathroom wall with backs to counter, legs drawn up and slightly spread as hands explore between thighs. Warm shower steam softens edges around form."
+      ],
+      "duo_creative_100_variations": [
+        "Two people in doggy-style on bedroom bed, front person's hips elevated by bent knees while rear partner approaches from behind at waist height. Soft overhead light creates shadows between legs.",
+        "A pair in cowgirl position seated on edge of bathtub, front person straddling rear partner with one hand supporting weight and other exploring inner thigh area. Warm water steam softens edges.",
+        "Two figures standing together in shower stall facing each other, knees bent slightly as hands move between thighs or explore outer thigh and hip area. Water cascades down body creating soft diffusion.",
+        "A pair seated on floor with legs spread wide apart, one hand supporting weight while other explores inner thigh or genital area from above. Soft shadow patterns across chest and stomach.",
+        "Two people in reverse cowgirl position on bed, front person's thighs wrapped around rear partner's neck or shoulder as bodies align from hip to waist. Dim warm glow creates gentle contrast.",
+        "A pair seated at dining table with legs under table edge, knees pressed together while hands explore between spread thighs or touch inner thigh area. Cool overhead lighting defines form.",
+        "Two people lying on side of bed facing each other with one leg draped over partner's hip, fingers exploring skin along ribcage and thigh. Soft morning light filters through curtains.",
+        "A pair in 69/circling position seated on edge of bathtub, backs against tiled wall as heads lean toward partner's genitals. Steam and spray create soft diffusion around form.",
+        "Two figures standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote in same room space. Dark shadows define curves of thigh and stomach.",
+        "A pair seated on couch in living room facing each other with legs spread wide apart, one hand supporting weight while other explores inner thigh area. Soft TV glow creates ambient light."
+      ],
+      "trio_dynamic_100_variations": [
+        "Three people arranged together around bed frame with two on same side and one opposite, all bodies touching at waistline or lower torso. Soft overhead light creates shadows between legs and across stomachs.",
+        "A trio of three seated together on floor in circle formation, knees drawn toward chest as hands explore between thighs or touch inner thigh area of adjacent partner. Dim warm glow from nearby lamp.",
+        "Three figures standing around bathroom counter edge with backs against wall, legs spread slightly as hands move between thighs or explore outer thigh and hip area. Warm pendant light overhead.",
+        "A trio of three lying on all fours together facing each other in triangular formation on bed sheets, hands gripping mattress edges for support while bodies press together from thigh to waist. Soft shadows define curves of form.",
+        "Three people seated at kitchen counter with legs drawn up toward chest and slightly spread apart, one hand supporting weight while other explores inner thigh area. Warm glow creates gentle contrast along spine.",
+        "A trio on couch in living room arranged with two on same side and one opposite, all bodies touching at hip or lower torso as hands explore skin along ribcage. Soft TV screen glow pools across surface.",
+        "Three figures standing together in shower stall with backs against tiled wall, knees bent slightly as water cascades down body while hands move between thighs. Steam creates soft diffusion around form.",
+        "A trio seated on edge of bathtub with legs spread wide apart facing one another, one hand supporting weight while other explores inner thigh or genital area from above. Warm water steam softens edges.",
+        "Three people lying side-by-side together on bed in spooning position with middle person between the two, hands exploring skin along outer thighs. Soft morning light filters through curtains.",
+        "A trio standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote in same room space. Dark shadows define curves of thigh and stomach."
+      ],
+      "orgy_multi-person_100_variations": [
+        "Multiple people arranged together around bed frame with bodies touching at waistline or lower torso, hands exploring skin along ribcage or hip area. Soft overhead light creates shadows between legs.",
+        "A group seated on floor in loose circle formation, knees drawn toward chest as hands move between thighs or touch inner thigh area of adjacent partner. Dim warm glow from nearby lamp.",
+        "Multiple figures standing around bathroom counter edge with backs against wall, legs spread slightly as water cascades down body while hands explore outer thigh and hip area. Warm pendant light overhead.",
+        "A group lying on all fours together facing each other in loose triangular formation on bed sheets, hands gripping mattress edges for support while bodies press together from thigh to waist. Soft shadows define curves of form.",
+        "Multiple people seated at kitchen counter with legs drawn up toward chest and slightly spread apart, one hand supporting weight while other explores inner thigh area. Warm glow creates gentle contrast along spine.",
+        "A group on couch in living room arranged with some on same side and others opposite, all bodies touching at hip or lower torso as hands explore skin along ribcage. Soft TV screen glow pools across surface.",
+        "Multiple figures standing together in shower stall with backs against tiled wall, knees bent slightly as water cascades down body while hands move between thighs. Steam creates soft diffusion around form.",
+        "A group seated on edge of bathtub with legs spread wide apart facing one another, one hand supporting weight while other explores inner thigh or genital area from above. Warm water steam softens edges.",
+        "Multiple people lying side-by-side together on bed in various positions with hands exploring skin along outer thighs and hip area. Soft morning light filters through curtains creating gentle contrast.",
+        "A group standing together with backs against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote in same room space. Dark shadows define curves of thigh and stomach."
+      ],
+      "vanilla_tender_100_variations": [
+        "Two people lying on bed together in missionary position embracing closely, bodies pressed together from chest to thighs, soft morning light filtering through curtains.",
+        "A pair spooning against headboard with one arm draped over partner's chest while other hand rests on outer thigh, warm glow creating gentle contrast along spine.",
+        "Two figures seated facing each other at kitchen counter with bare legs pressed against countertop, hands exploring skin along outer thighs or inner thigh area.",
+        "A pair lying side-by-side together on couch in living room with one arm draped over partner's chest while other hand rests on outer thigh, soft TV glow creating ambient light.",
+        "Two people standing in shower stall facing each other with knees bent slightly as water cascades down body and hands move between thighs softly",
+        "A pair seated at office desk together with legs under table edge, knees pressed together while hands explore between spread thighs or touch inner thigh area",
+        "Two figures lying on side of bed facing each other with one leg draped over partner's hip, fingers exploring skin along ribcage and thigh in soft morning light",
+        "A pair in 69/circling position seated on edge of bathtub with backs against tiled wall as heads lean toward partner's genitals, steam creating soft diffusion",
+        "Two people standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote nearby",
+        "A pair seated on floor together with legs spread wide apart, one hand supporting weight while other explores inner thigh area from above in dim warm light"
+      ],
+      "light_fetish_100_variations": [
+        "Two people in doggy-style on bedroom bed with front person's hips elevated by bent knees while rear partner approaches from behind at waist height.",
+        "A pair in cowgirl position seated on edge of bathtub, front person straddling rear partner with one hand supporting weight and other exploring inner thigh area.",
+        "Two figures standing together in shower stall facing each other, knees bent slightly as hands move between thighs or explore outer thigh and hip area with water cascading down body.",
+        "A pair seated on floor with legs spread wide apart, one hand supporting weight while other explores inner thigh or genital area from above creating shadow patterns.",
+        "Two people in reverse cowgirl position on bed, front person's thighs wrapped around rear partner's neck or shoulder as bodies align from hip to waist.",
+        "A pair seated at dining table with legs under table edge, knees pressed together while hands explore between spread thighs or touch inner thigh area.",
+        "Two figures lying on side of bed facing each other with one leg draped over partner's hip, fingers exploring skin along ribcage and thigh in soft morning light.",
+        "A pair in 69/circling position seated on edge of bathtub, backs against tiled wall as heads lean toward partner's genitals with steam creating soft diffusion.",
+        "Two people standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote nearby.",
+        "A pair seated on couch in living room facing each other with legs spread wide apart, one hand supporting weight while other explores inner thigh area."
+      ],
+      "moderate_fetish_100_variations": [
+        "Two people bound together with soft silk ties at wrists and ankles while lying on bed sheets, bodies pressed together from chest to thighs as hands explore skin along ribcage.",
+        "A pair blindfolded together against bathroom counter edge with backs against wall, legs spread slightly as water cascades down body while hands move between thighs or outer thigh area.",
+        "Two figures in leather harnesses standing around bed frame, bodies touching at waistline or lower torso as hands explore skin along hip and stomach area.",
+        "A pair restrained by sheets tied to furniture legs with knees drawn toward chest as fingers work between spread thighs from above.",
+        "Two people wearing blindfolds together on kitchen counter edge with bare legs pressed against countertop, hands moving between thighs or exploring outer thigh and hip.",
+        "A pair in leather cuffs lying side-by-side together on couch, one arm draped over partner's chest while other hand rests on outer thigh with soft TV glow.",
+        "Two figures bound at wrists and ankles standing in shower stall with backs against tiled wall as water cascades down body and hands move between thighs.",
+        "A pair seated on edge of bathtub wearing leather restraints, legs spread wide apart facing one another with one hand supporting weight while other explores inner thigh area.",
+        "Two people blindfolded lying side-by-side together on bed in spooning position with middle person between the two as hands explore skin along outer thighs.",
+        "A pair in leather harnesses standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote nearby."
+      ],
+      "heavy_fetish_100_variations": [
+        "Two people bound tightly together with thick rope at wrists and ankles while kneeling on bed sheets, bodies pressed together from chest to thighs as hands work between spread thighs.",
+        "A pair gagged and blindfolded together against bathroom counter edge with backs against wall, legs spread slightly as water cascades down body while hands move between thighs or outer thigh area.",
+        "Two figures in leather harnesses standing around bed frame, bodies touching at waistline or lower torso as hands explore skin along hip and stomach area with rope bindings visible.",
+        "A pair restrained by sheets tied to furniture legs with knees drawn toward chest as fingers work between spread thighs from above creating shadow patterns.",
+        "Two people wearing blindfolds together on kitchen counter edge with bare legs pressed against countertop, hands moving between thighs or exploring outer thigh and hip area.",
+        "A pair in leather cuffs lying side-by-side together on couch, one arm draped over partner's chest while other hand rests on outer thigh with soft TV glow creating ambient light.",
+        "Two figures bound at wrists and ankles standing in shower stall with backs against tiled wall as water cascades down body and hands move between thighs creating steam diffusion.",
+        "A pair seated on edge of bathtub wearing leather restraints, legs spread wide apart facing one another with one hand supporting weight while other explores inner thigh area.",
+        "Two people blindfolded lying side-by-side together on bed in spooning position with middle person between the two as hands explore skin along outer thighs and stomach area.",
+        "A pair in leather harnesses standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote nearby."
+      ],
+      "extreme_fetish_100_variations": [
+        "Two people bound tightly together with thick rope at wrists, ankles, and torso while kneeling on bed sheets, bodies pressed together from chest to thighs as hands work between spread thighs creating deep shadow patterns.",
+        "A pair gagged, blindfolded, and bound together against bathroom counter edge with backs against wall, legs spread slightly as water cascades down body while hands move between thighs or outer thigh area creating steam diffusion.",
+        "Two figures in leather harnesses standing around bed frame with rope bindings at wrists, ankles, and torso, bodies touching at waistline or lower torso as hands explore skin along hip and stomach area.",
+        "A pair restrained by sheets tied to furniture legs with knees drawn toward chest as fingers work between spread thighs from above creating dramatic shadow patterns across form.",
+        "Two people wearing blindfolds together on kitchen counter edge with bare legs pressed against countertop, hands moving between thighs or exploring outer thigh and hip area with rope bindings visible at wrists.",
+        "A pair in leather cuffs lying side-by-side together on couch, one arm draped over partner's chest while other hand rests on outer thigh with soft TV glow creating ambient light and shadow contrast.",
+        "Two figures bound at wrists, ankles, and torso standing in shower stall with backs against tiled wall as water cascades down body and hands move between thighs creating dramatic steam diffusion patterns.",
+        "A pair seated on edge of bathtub wearing leather restraints with rope bindings visible, legs spread wide apart facing one another with one hand supporting weight while other explores inner thigh area.",
+        "Two people blindfolded lying side-by-side together on bed in spooning position with middle person between the two as hands explore skin along outer thighs and stomach area creating deep shadow patterns.",
+        "A pair in leather harnesses standing together with back against bedroom wall, knees slightly bent as one hand reaches between thighs while other holds phone or remote nearby with rope bindings visible."
+      ]
+    }
+  }
+}

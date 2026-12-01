@@ -105,7 +105,7 @@ export function scanPromptStructure(text) {
                 let cls = "umi-sx-wildcard";
                 if (inner.startsWith("@")) cls = "umi-sx-promptfile";
                 else if (inner.startsWith("~")) cls = "umi-sx-sequential";
-                else if (/^\d+-\d+\$\$/.test(inner)) cls = "umi-sx-range";
+                else if (/^\d+(?:-\d+)?\$\$/.test(inner)) cls = "umi-sx-range";
                 push(i, close + 2, cls);
                 i = close + 2;
                 continue;

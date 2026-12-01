@@ -394,6 +394,7 @@ class WildcardBrowser {
             this.root = root;
             this.detailed = detailed;
             app.extensions?.find(e => e.name === "UmiAI.WildcardSystem")?.fetchWildcards?.();
+            window.umiRefreshWildcardLint?.();
             const count = `${files.length} wildcard file${files.length === 1 ? "" : "s"}`;
             this.status(detailed
                 ? count
@@ -459,7 +460,34 @@ class WildcardBrowser {
         close.textContent = "×";
         close.setAttribute('aria-label', 'Close wildcard editor');
         close.onclick = () => this.close();
-        head.append(title, newBtn, health, refresh, close);
+        const insert = document.createElement("button");
+        insert.className = "umi-wb-btn";
+        insert.textContent = "Insert";
+        insert.title = "Add the open wildcard to the selected Wildcard Processor's prompt";
+        insert.onclick = () => this.insertIntoNode();
+
+        const exportPack = document.createElement("button");
+        exportPack.className = "umi-wb-btn";
+        exportPack.textContent = "Export pack";
+        exportPack.title = "Zip the wildcard files the selected Wildcard Processor's prompt needs, or the open file's folder";
+        exportPack.onclick = () => this.exportPack();
+
+        const importPack = document.createElement("button");
+        importPack.className = "umi-wb-btn";
+        importPack.textContent = "Import pack";
+        importPack.title = "Add the wildcard files from a pack zip";
+        const packInput = document.createElement("input");
+        packInput.type = "file";
+        packInput.accept = ".zip";
+        packInput.style.display = "none";
+        packInput.addEventListener("change", () => {
+            const file = packInput.files?.[0];
+            packInput.value = "";
+            if (file) this.importPack(file);
+        });
+        importPack.onclick = () => packInput.click();
+
+        head.append(title, newBtn, insert, exportPack, importPack, packInput, health, refresh, close);
 
         // side
         const side = document.createElement("div");
@@ -747,6 +775,102 @@ class WildcardBrowser {
             this.status(`Could not save: ${error.message}`, "error");
         } finally {
             this.saving = false;
+        }
+    }
+
+    /** The Wildcard Processor the user means: the selected one, else the only one. */
+    targetNode() {
+        const isUmi = (node) => node?.type === "UmiAIWildcardNode" || node?.type === "UmiAIWildcardNodeLite";
+        const selected = Object.values(app.canvas?.selected_nodes || {}).filter(isUmi);
+        if (selected.length) return selected[0];
+        const all = (app.graph?._nodes || []).filter(isUmi);
+        return all.length === 1 ? all[0] : null;
+    }
+
+    insertIntoNode() {
+        if (!this.selectedName) return this.status("Open a wildcard file first.", "error");
+        const node = this.targetNode();
+        const widget = node?.widgets?.find(w => w.name === "text");
+        if (!widget) return this.status("Select a Wildcard Processor node on the canvas first.", "error");
+        // A YAML file is addressed by entry or tag; the whole file is a pattern pool.
+        const token = `__${this.selectedName}__`;
+        const current = String(widget.value || "").trimEnd();
+        widget.value = current ? `${current}${current.endsWith(",") ? "" : ","} ${token}` : token;
+        widget.callback?.(widget.value);
+        if (widget.inputEl) {
+            widget.inputEl.value = widget.value;
+            widget.inputEl.dispatchEvent?.(new Event("input", { bubbles: true }));
+        }
+        app.graph?.setDirtyCanvas?.(true, true);
+        this.status(`Inserted ${token} into the prompt`, "ok");
+    }
+
+    async exportPack() {
+        const node = this.targetNode();
+        const text = String(node?.widgets?.find(w => w.name === "text")?.value || "");
+        const folder = this.selectedName ? this.selectedName.split("/").slice(0, -1).join("/") : "";
+        const request = text.trim() ? { text } : { folder };
+        const what = text.trim() ? "the selected node's prompt"
+            : (folder ? `the folder ${folder}/` : "the whole wildcard collection");
+        try {
+            const planned = await (await api.fetchApi("/umiapp/wildcards/pack/plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(request),
+            })).json();
+            if (!planned.success || !planned.files.length) {
+                return this.status(`Nothing to pack for ${what}: no wildcard files are referenced.`, "error");
+            }
+            const size = planned.bytes > 1048576 ? `${(planned.bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(planned.bytes / 1024)} KB`;
+            const missing = planned.unresolved.length
+                ? `\n\nNot included (missing, or named at run time): ${planned.unresolved.slice(0, 8).join(", ")}` : "";
+            if (!confirm(`Export ${planned.files.length} wildcard file${planned.files.length === 1 ? "" : "s"} (${size}) for ${what}?${missing}`)) return;
+            const response = await api.fetchApi("/umiapp/wildcards/pack/export", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(request),
+            });
+            if (!response.ok) throw new Error((await response.json()).error || "export failed");
+            const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "")?.[1] || "umi-pack.zip";
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = name;
+            link.click();
+            URL.revokeObjectURL(url);
+            this.status(`Exported ${planned.files.length} files to ${name}`, "ok");
+        } catch (error) {
+            this.status(`Could not export a pack: ${error.message}`, "error");
+        }
+    }
+
+    async importPack(file, overwrite = false) {
+        try {
+            const response = await api.fetchApi(`/umiapp/wildcards/pack/import${overwrite ? "?overwrite=1" : ""}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/zip" },
+                body: file,
+            });
+            const data = await response.json();
+            if (!data.success) throw new Error(data.error || "import failed");
+            if (data.kept.length && !overwrite && confirm(
+                `${data.kept.length} file${data.kept.length === 1 ? "" : "s"} already exist with different content `
+                + `(${data.kept.slice(0, 6).join(", ")}${data.kept.length > 6 ? ", …" : ""}).\n\nReplace them with the pack's versions?`)) {
+                return this.importPack(file, true);
+            }
+            await this.reload();
+            const bits = [`${data.added.length} added`];
+            if (data.replaced.length) bits.push(`${data.replaced.length} replaced`);
+            if (data.kept.length) bits.push(`${data.kept.length} kept as they were`);
+            if (data.unchanged.length) bits.push(`${data.unchanged.length} already present`);
+            if (data.skipped.length) bits.push(`${data.skipped.length} not wildcard files, skipped`);
+            this.status(`Imported ${data.name || file.name}: ${bits.join(", ")}`, "ok");
+            if (data.prompt && this.editorHost && !this.editor) {
+                this.editorHost.textContent = `Prompt shipped with this pack:\n\n${data.prompt}`;
+                this.editorHost.style.whiteSpace = "pre-wrap";
+            }
+        } catch (error) {
+            this.status(`Could not import ${file.name}: ${error.message}`, "error");
         }
     }
 

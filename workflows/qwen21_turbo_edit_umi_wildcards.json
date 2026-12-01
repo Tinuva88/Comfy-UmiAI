@@ -1,0 +1,1400 @@
+{
+  "id": "c-umi-qwen21-turbo-edit-umi-wildcards",
+  "revision": 0,
+  "last_node_id": 71,
+  "last_link_id": 30,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        -1120,
+        -420
+      ],
+      "size": [
+        900,
+        300
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "QWEN IMAGE 2.1 TURBO EDIT + UMI WILDCARD PROCESSOR + UMI SAVE IMAGE\n\n1) Load the image to edit in Image 1.\n2) Write the edit in the UMI node. Refer to the images as <image1>, <image2>.\n3) Queue. Same UMI seed = same wildcard roll; set its control to fixed to repeat a roll.\n\nOutput size follows Image 1, scaled to about resolution x resolution pixels (1024 = ~1MP).\n\nSampling follows the official Qwen 2.1 Turbo template: Euler, CFG 1, and its fixed 8-step ManualSigmas. Because the sigmas are given directly, a ModelSamplingAuraFlow / shift node has no effect here. If the finetune's page lists its own sigma string, paste it into ManualSigmas.\n\nAt CFG 1 the negative prompt has no effect.\n\nUmi Save Image embeds the resolved prompt and the original UMI recipe in the PNG."
+      ],
+      "title": "README - Qwen Image 2.1 Turbo edit + UMI",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "Note",
+      "pos": [
+        -1120,
+        1000
+      ],
+      "size": [
+        450,
+        260
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "Image 2 ships BYPASSED (purple). The graph is a single-image editor until you need it.\n\nEnable: select the node and press Ctrl+B. Then mention it in the prompt, e.g.\n'Put the jacket from <image2> on the person in <image1>.'\n\nImage 1 is always the canvas being edited. Connect more images to the encoder's next image_N slot for further references (up to 16)."
+      ],
+      "title": "Image 2 - optional reference",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        -640,
+        1000
+      ],
+      "size": [
+        600,
+        260
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "Qwen 2.1 LoRAs load from the UMI prompt, e.g.\n<lora:qwen-image-2.1-outfit-swap:1>\n\nTrigger words are appended to the prompt (lora_tags_behavior). Only use Qwen Image 2.1 LoRAs; Qwen Edit 2509/2511 LoRAs are a different architecture."
+      ],
+      "title": "LoRAs",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 10,
+      "type": "LoadImage",
+      "pos": [
+        -1080,
+        -20
+      ],
+      "size": [
+        400,
+        480
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        },
+        {
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "link": null,
+          "widget": {
+            "name": "upload"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            8,
+            16
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "source.png",
+        "image"
+      ],
+      "title": "Image 1 - image to edit"
+    },
+    {
+      "id": 11,
+      "type": "LoadImage",
+      "pos": [
+        -1080,
+        500
+      ],
+      "size": [
+        400,
+        450
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        },
+        {
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "link": null,
+          "widget": {
+            "name": "upload"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            9
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "reference.png",
+        "image"
+      ],
+      "title": "Image 2 - optional reference"
+    },
+    {
+      "id": 20,
+      "type": "UNETLoader",
+      "pos": [
+        -620,
+        -20
+      ],
+      "size": [
+        560,
+        90
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "unet_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "unet_name"
+          }
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "weight_dtype"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "fineviewQWEN_qw21TurboFixed_fp8 (1).safetensors",
+        "default"
+      ],
+      "title": "Qwen Image 2.1 Turbo diffusion model"
+    },
+    {
+      "id": 21,
+      "type": "CLIPLoader",
+      "pos": [
+        -620,
+        100
+      ],
+      "size": [
+        560,
+        110
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "clip_name"
+          }
+        },
+        {
+          "name": "type",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "type"
+          }
+        },
+        {
+          "name": "device",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "device"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwenImage21_21_txt.safetensors",
+        "qwen_image",
+        "default"
+      ],
+      "title": "Qwen 3 VL text + vision encoder"
+    },
+    {
+      "id": 22,
+      "type": "VAELoader",
+      "pos": [
+        -620,
+        240
+      ],
+      "size": [
+        560,
+        60
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "vae_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "vae_name"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            7,
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "texture_fix_vae_for_qwen_image_2.1_bf16 (1).safetensors"
+      ],
+      "title": "Qwen Image 2.1 texture-fix VAE"
+    },
+    {
+      "id": 30,
+      "type": "UmiAIWildcardNode",
+      "pos": [
+        -620,
+        340
+      ],
+      "size": [
+        560,
+        620
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "text"
+          }
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1,
+          "shape": 7
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2,
+          "shape": 7
+        },
+        {
+          "name": "lora_tags_behavior",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "lora_tags_behavior"
+          },
+          "shape": 7
+        },
+        {
+          "name": "lora_cache_limit",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "lora_cache_limit"
+          },
+          "shape": 7
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "width"
+          },
+          "shape": 7
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "height"
+          },
+          "shape": 7
+        },
+        {
+          "name": "bypass_phrase",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "bypass_phrase"
+          },
+          "shape": 7
+        },
+        {
+          "name": "bypass_phrases",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "bypass_phrases"
+          },
+          "shape": 7
+        },
+        {
+          "name": "prompt_profile",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "prompt_profile"
+          },
+          "shape": 7
+        },
+        {
+          "name": "prompt_preset",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "prompt_preset"
+          },
+          "shape": 7
+        },
+        {
+          "name": "preset_placement",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "preset_placement"
+          },
+          "shape": 7
+        },
+        {
+          "name": "section_order",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "section_order"
+          },
+          "shape": 7
+        },
+        {
+          "name": "dry_run",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "dry_run"
+          },
+          "shape": 7
+        },
+        {
+          "name": "anima_prompt_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "anima_prompt_mode"
+          },
+          "shape": 7
+        },
+        {
+          "name": "anima_artist_mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "anima_artist_mode"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_text",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_text"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_negative",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_negative"
+          },
+          "shape": 7
+        },
+        {
+          "name": "_frozen_seed",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "_frozen_seed"
+          },
+          "shape": 7
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            22
+          ]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            5,
+            18
+          ]
+        },
+        {
+          "name": "negative_text",
+          "type": "STRING",
+          "links": [
+            6,
+            19
+          ]
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "lora_info",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "input_text",
+          "type": "STRING",
+          "links": [
+            20
+          ]
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "links": [
+            21
+          ]
+        },
+        {
+          "name": "bypass_matches",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "explain_json",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "prompt_diff",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "artist_chain",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UmiAIWildcardNode",
+        "umi_widget_values_by_name": {
+          "text": "# Edit instruction for <image1>. Enable the Image 2 node to add a reference and call it <image2>.\n# UMI syntax works: __wildcards__, {a|b} choices, $variables, <lora:name:1>, [neg: ...].\nChange the outfit of the person in <image1> to a {red silk evening dress|black leather jacket with jeans|white summer sundress}.\nKeep the face, hair, pose, body proportions, background, lighting and image style unchanged.",
+          "seed": 0,
+          "control_after_generate": "randomize",
+          "lora_tags_behavior": "Append to Prompt",
+          "lora_cache_limit": 5,
+          "width": 1024,
+          "height": 1024,
+          "bypass_phrase": "",
+          "bypass_phrases": "",
+          "prompt_profile": "None",
+          "prompt_preset": "none",
+          "preset_placement": "append",
+          "section_order": "",
+          "dry_run": false,
+          "anima_prompt_mode": "off",
+          "anima_artist_mode": "keep in prompt",
+          "_frozen_text": "",
+          "_frozen_negative": "",
+          "_frozen_seed": ""
+        }
+      },
+      "widgets_values": [
+        "# Edit instruction for <image1>. Enable the Image 2 node to add a reference and call it <image2>.\n# UMI syntax works: __wildcards__, {a|b} choices, $variables, <lora:name:1>, [neg: ...].\nChange the outfit of the person in <image1> to a {red silk evening dress|black leather jacket with jeans|white summer sundress}.\nKeep the face, hair, pose, body proportions, background, lighting and image style unchanged.",
+        0,
+        "randomize",
+        "Append to Prompt",
+        5,
+        1024,
+        1024,
+        "",
+        "",
+        "None",
+        "none",
+        "append",
+        "",
+        false,
+        "off",
+        "keep in prompt",
+        "",
+        "",
+        ""
+      ],
+      "title": "UMI Wildcard Processor - edit instruction"
+    },
+    {
+      "id": 40,
+      "type": "TextEncodeQwenImage21",
+      "pos": [
+        20,
+        -20
+      ],
+      "size": [
+        400,
+        300
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 4
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 5,
+          "widget": {
+            "name": "prompt"
+          }
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 6,
+          "widget": {
+            "name": "negative_prompt"
+          }
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 7,
+          "shape": 7
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "resolution"
+          }
+        },
+        {
+          "name": "images.image_1",
+          "type": "IMAGE",
+          "link": 8,
+          "shape": 7
+        },
+        {
+          "name": "images.image_2",
+          "type": "IMAGE",
+          "link": 9,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            23
+          ]
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            24
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            29
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TextEncodeQwenImage21",
+        "autogrow": {
+          "images": 2
+        }
+      },
+      "widgets_values": [
+        "",
+        "",
+        1024
+      ],
+      "title": "Text Encode Qwen Image 2.1 - references + empty latent"
+    },
+    {
+      "id": 50,
+      "type": "SamplerCustomAdvanced",
+      "pos": [
+        460,
+        470
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": 25
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 26
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 27
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 28
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 29
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": [
+            30
+          ]
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SamplerCustomAdvanced"
+      },
+      "widgets_values": [],
+      "title": "Sample"
+    },
+    {
+      "id": 51,
+      "type": "RandomNoise",
+      "pos": [
+        460,
+        -20
+      ],
+      "size": [
+        320,
+        90
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise_seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "noise_seed"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "NOISE",
+          "type": "NOISE",
+          "links": [
+            25
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "RandomNoise"
+      },
+      "widgets_values": [
+        0,
+        "randomize"
+      ],
+      "title": "Noise seed"
+    },
+    {
+      "id": 52,
+      "type": "CFGGuider",
+      "pos": [
+        460,
+        100
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 22
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 23
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 24
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "cfg"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "GUIDER",
+          "type": "GUIDER",
+          "links": [
+            26
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CFGGuider"
+      },
+      "widgets_values": [
+        1.0
+      ],
+      "title": "CFG 1 (turbo)"
+    },
+    {
+      "id": 53,
+      "type": "KSamplerSelect",
+      "pos": [
+        460,
+        250
+      ],
+      "size": [
+        320,
+        60
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "sampler_name"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSamplerSelect"
+      },
+      "widgets_values": [
+        "euler"
+      ],
+      "title": "Sampler"
+    },
+    {
+      "id": 54,
+      "type": "ManualSigmas",
+      "pos": [
+        460,
+        340
+      ],
+      "size": [
+        320,
+        100
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sigmas",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "sigmas"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            28
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ManualSigmas"
+      },
+      "widgets_values": [
+        "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
+      ],
+      "title": "Official Qwen 2.1 Turbo 8-step sigmas"
+    },
+    {
+      "id": 60,
+      "type": "VAEDecode",
+      "pos": [
+        460,
+        620
+      ],
+      "size": [
+        320,
+        50
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 30
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 14
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            15,
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": [],
+      "title": "VAE Decode"
+    },
+    {
+      "id": 70,
+      "type": "UmiSaveImage",
+      "pos": [
+        820,
+        -20
+      ],
+      "size": [
+        560,
+        620
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": 18,
+          "shape": 7
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 19,
+          "shape": 7
+        },
+        {
+          "name": "input_prompt",
+          "type": "STRING",
+          "link": 20,
+          "shape": 7
+        },
+        {
+          "name": "input_negative",
+          "type": "STRING",
+          "link": 21,
+          "shape": 7
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "UmiSaveImage"
+      },
+      "widgets_values": [
+        "Qwen21_Turbo_Edit/umi"
+      ],
+      "title": "Umi Save Image - resolved prompt + UMI recipe"
+    },
+    {
+      "id": 71,
+      "type": "ImageCompare",
+      "pos": [
+        20,
+        720
+      ],
+      "size": [
+        760,
+        780
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image_a",
+          "type": "IMAGE",
+          "link": 16,
+          "shape": 7
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": 17,
+          "shape": 7
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "ImageCompare"
+      },
+      "widgets_values": [],
+      "title": "Compare - source vs edit"
+    }
+  ],
+  "links": [
+    [
+      1,
+      20,
+      0,
+      30,
+      2,
+      "MODEL"
+    ],
+    [
+      2,
+      21,
+      0,
+      30,
+      3,
+      "CLIP"
+    ],
+    [
+      4,
+      30,
+      1,
+      40,
+      0,
+      "CLIP"
+    ],
+    [
+      5,
+      30,
+      2,
+      40,
+      1,
+      "STRING"
+    ],
+    [
+      6,
+      30,
+      3,
+      40,
+      2,
+      "STRING"
+    ],
+    [
+      7,
+      22,
+      0,
+      40,
+      3,
+      "VAE"
+    ],
+    [
+      8,
+      10,
+      0,
+      40,
+      5,
+      "IMAGE"
+    ],
+    [
+      9,
+      11,
+      0,
+      40,
+      6,
+      "IMAGE"
+    ],
+    [
+      14,
+      22,
+      0,
+      60,
+      1,
+      "VAE"
+    ],
+    [
+      15,
+      60,
+      0,
+      70,
+      0,
+      "IMAGE"
+    ],
+    [
+      16,
+      10,
+      0,
+      71,
+      0,
+      "IMAGE"
+    ],
+    [
+      17,
+      60,
+      0,
+      71,
+      1,
+      "IMAGE"
+    ],
+    [
+      18,
+      30,
+      2,
+      70,
+      2,
+      "STRING"
+    ],
+    [
+      19,
+      30,
+      3,
+      70,
+      3,
+      "STRING"
+    ],
+    [
+      20,
+      30,
+      7,
+      70,
+      4,
+      "STRING"
+    ],
+    [
+      21,
+      30,
+      8,
+      70,
+      5,
+      "STRING"
+    ],
+    [
+      22,
+      30,
+      0,
+      52,
+      0,
+      "MODEL"
+    ],
+    [
+      23,
+      40,
+      0,
+      52,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      24,
+      40,
+      1,
+      52,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      25,
+      51,
+      0,
+      50,
+      0,
+      "NOISE"
+    ],
+    [
+      26,
+      52,
+      0,
+      50,
+      1,
+      "GUIDER"
+    ],
+    [
+      27,
+      53,
+      0,
+      50,
+      2,
+      "SAMPLER"
+    ],
+    [
+      28,
+      54,
+      0,
+      50,
+      3,
+      "SIGMAS"
+    ],
+    [
+      29,
+      40,
+      2,
+      50,
+      4,
+      "LATENT"
+    ],
+    [
+      30,
+      50,
+      0,
+      60,
+      0,
+      "LATENT"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "Images",
+      "bounding": [
+        -1120,
+        -100,
+        480,
+        1080
+      ],
+      "color": "#355b70",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "Models and UMI prompt",
+      "bounding": [
+        -640,
+        -100,
+        620,
+        1080
+      ],
+      "color": "#70588f",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "Encode, sample, save",
+      "bounding": [
+        0,
+        -100,
+        1400,
+        1620
+      ],
+      "color": "#477352",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.6,
+      "offset": [
+        1200,
+        500
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -1,0 +1,1493 @@
+{
+  "id": "0c65581c-c06c-45ad-b7cd-751267a88052",
+  "revision": 1,
+  "last_node_id": 175,
+  "last_link_id": 333,
+  "nodes": [
+    {
+      "id": 70,
+      "type": "Note",
+      "pos": [
+        0,
+        1120
+      ],
+      "size": [
+        330,
+        110
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "CREDITS",
+      "properties": {
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "This workflow is forked and remastered by https://civitai.red/user/simonishere\n\ni'll appreciatte your follow :) ❤️"
+      ],
+      "widgets_values_named": {
+        "text": "This workflow is forked and remastered by https://civitai.red/user/simonishere\n\ni'll appreciatte your follow :) ❤️"
+      },
+      "color": "#222",
+      "bgcolor": "#000"
+    },
+    {
+      "id": 102,
+      "type": "Note",
+      "pos": [
+        0,
+        820
+      ],
+      "size": [
+        370,
+        220
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "SETTINGS",
+      "properties": {
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "⚙️ RECOMMENDED SETTINGS FOR V5\n\n- Sampler: Euler + Simple\n- CFG: 1\n- Steps: 10–12\n\n-----------------------------------------------------"
+      ],
+      "widgets_values_named": {
+        "text": "⚙️ RECOMMENDED SETTINGS FOR V5\n\n- Sampler: Euler + Simple\n- CFG: 1\n- Steps: 10–12\n\n-----------------------------------------------------"
+      },
+      "color": "#222",
+      "bgcolor": "#000"
+    },
+    {
+      "id": 166,
+      "type": "ResolutionSelector",
+      "pos": [
+        0,
+        620
+      ],
+      "size": [
+        230,
+        180
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "aspect_ratio",
+          "name": "aspect_ratio",
+          "type": "COMBO",
+          "widget": {
+            "name": "aspect_ratio"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "megapixels",
+          "name": "megapixels",
+          "type": "FLOAT",
+          "widget": {
+            "name": "megapixels"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "multiple",
+          "name": "multiple",
+          "type": "INT",
+          "widget": {
+            "name": "multiple"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preview",
+          "name": "preview",
+          "shape": 7,
+          "type": "RESOLUTION_PREVIEW",
+          "widget": {
+            "name": "preview"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "links": [
+            314
+          ]
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "links": [
+            315
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.37.4",
+        "Node name for S&R": "ResolutionSelector",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "2:3 (Portrait Photo)",
+        1,
+        8
+      ],
+      "widgets_values_named": {
+        "aspect_ratio": "2:3 (Portrait Photo)",
+        "megapixels": 1,
+        "multiple": 8
+      },
+      "color": "#323",
+      "bgcolor": "#535"
+    },
+    {
+      "id": 104,
+      "type": "CLIPTextEncode",
+      "pos": [
+        1240,
+        80
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 317
+        },
+        {
+          "localized_name": "text",
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 319
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CONDITIONING",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            323
+          ]
+        }
+      ],
+      "title": "UMI Positive Conditioning",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "CLIPTextEncode",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "text": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      },
+      "color": "#232",
+      "bgcolor": "#353"
+    },
+    {
+      "id": 17,
+      "type": "CLIPTextEncode",
+      "pos": [
+        1240,
+        350
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 318
+        },
+        {
+          "localized_name": "text",
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 320
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CONDITIONING",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            324
+          ]
+        }
+      ],
+      "title": "UMI Negative Conditioning",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.25.0",
+        "Node name for S&R": "CLIPTextEncode",
+        "enableTabs": false,
+        "tabWidth": 65,
+        "tabXOffset": 10,
+        "hasSecondTab": false,
+        "secondTabText": "Send Back",
+        "secondTabOffset": 80,
+        "secondTabWidth": 65,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      },
+      "color": "#322",
+      "bgcolor": "#533"
+    },
+    {
+      "id": 138,
+      "type": "KSampler",
+      "pos": [
+        1650,
+        80
+      ],
+      "size": [
+        330,
+        380
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 316
+        },
+        {
+          "localized_name": "positive",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 323
+        },
+        {
+          "localized_name": "negative",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 324
+        },
+        {
+          "localized_name": "latent_image",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 325
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "steps",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler_name",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scheduler",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "denoise",
+          "name": "denoise",
+          "type": "FLOAT",
+          "widget": {
+            "name": "denoise"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "LATENT",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            326
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "KSampler",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "seed": true,
+            "steps": true,
+            "cfg": true,
+            "sampler_name": true,
+            "scheduler": true,
+            "denoise": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        537742039541422,
+        "randomize",
+        12,
+        1,
+        "euler",
+        "simple",
+        1
+      ],
+      "widgets_values_named": {
+        "seed": 537742039541422,
+        "control_after_generate": "randomize",
+        "steps": 12,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 139,
+      "type": "VAEDecode",
+      "pos": [
+        1650,
+        550
+      ],
+      "size": [
+        225,
+        78
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "samples",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 326
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 327
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            328,
+            329
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "VAEDecode",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 165,
+      "type": "PreviewImage",
+      "pos": [
+        2070,
+        850
+      ],
+      "size": [
+        560,
+        430
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 329
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "PreviewImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      }
+    },
+    {
+      "id": 171,
+      "type": "UNETLoader",
+      "pos": [
+        0,
+        80
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "weight_dtype",
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            312
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "UNETLoader",
+        "enableTabs": false,
+        "tabWidth": 65,
+        "tabXOffset": 10,
+        "hasSecondTab": false,
+        "secondTabText": "Send Back",
+        "secondTabOffset": 80,
+        "secondTabWidth": 65,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "unet_name": true,
+            "weight_dtype": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "finepornV5INT8FP8_v5INT8.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "finepornV5INT8FP8_v5INT8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 172,
+      "type": "CLIPLoader",
+      "pos": [
+        0,
+        260
+      ],
+      "size": [
+        270,
+        110
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            313
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "CLIPLoader",
+        "enableTabs": false,
+        "tabWidth": 65,
+        "tabXOffset": 10,
+        "hasSecondTab": false,
+        "secondTabText": "Send Back",
+        "secondTabOffset": 80,
+        "secondTabWidth": 65,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "clip_name": true,
+            "type": true,
+            "device": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "finepornV5INT8FP8_v5INT8_txt.safetensors",
+        "krea2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "finepornV5INT8FP8_v5INT8_txt.safetensors",
+        "type": "krea2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 173,
+      "type": "VAELoader",
+      "pos": [
+        0,
+        450
+      ],
+      "size": [
+        270,
+        80
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            327
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "VAELoader",
+        "enableTabs": false,
+        "tabWidth": 65,
+        "tabXOffset": 10,
+        "hasSecondTab": false,
+        "secondTabText": "Send Back",
+        "secondTabOffset": 80,
+        "secondTabWidth": 65,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "vae_name": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    {
+      "id": 174,
+      "type": "EmptyLatentImage",
+      "pos": [
+        1240,
+        650
+      ],
+      "size": [
+        270,
+        150
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 321
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 322
+        },
+        {
+          "localized_name": "batch_size",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "LATENT",
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            325
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.33.0",
+        "Node name for S&R": "EmptyLatentImage",
+        "enableTabs": false,
+        "tabWidth": 65,
+        "tabXOffset": 10,
+        "hasSecondTab": false,
+        "secondTabText": "Send Back",
+        "secondTabOffset": 80,
+        "secondTabWidth": 65,
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "width": true,
+            "height": true,
+            "batch_size": true
+          },
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        896,
+        1152,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 896,
+        "height": 1152,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 164,
+      "type": "UmiAIWildcardNode",
+      "pos": [
+        470,
+        80
+      ],
+      "size": [
+        680,
+        960
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 312
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 313
+        },
+        {
+          "localized_name": "input_negative",
+          "name": "input_negative",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "localized_name": "text",
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lora_tags_behavior",
+          "name": "lora_tags_behavior",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_tags_behavior"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lora_cache_limit",
+          "name": "lora_cache_limit",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "lora_cache_limit"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 314
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 315
+        },
+        {
+          "localized_name": "bypass_phrase",
+          "name": "bypass_phrase",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "bypass_phrase"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "bypass_phrases",
+          "name": "bypass_phrases",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "bypass_phrases"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "prompt_profile",
+          "name": "prompt_profile",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "prompt_profile"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "prompt_preset",
+          "name": "prompt_preset",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "prompt_preset"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preset_placement",
+          "name": "preset_placement",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "preset_placement"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "section_order",
+          "name": "section_order",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "section_order"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "dry_run",
+          "name": "dry_run",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "dry_run"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "anima_prompt_mode",
+          "name": "anima_prompt_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "anima_prompt_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "anima_artist_mode",
+          "name": "anima_artist_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "anima_artist_mode"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            316
+          ]
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "links": [
+            317,
+            318
+          ]
+        },
+        {
+          "localized_name": "text",
+          "name": "text",
+          "type": "STRING",
+          "links": [
+            319,
+            330
+          ]
+        },
+        {
+          "localized_name": "negative_text",
+          "name": "negative_text",
+          "type": "STRING",
+          "links": [
+            320,
+            331
+          ]
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "links": [
+            321
+          ]
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "links": [
+            322
+          ]
+        },
+        {
+          "localized_name": "lora_info",
+          "name": "lora_info",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "localized_name": "input_text",
+          "name": "input_text",
+          "type": "STRING",
+          "links": [
+            332
+          ]
+        },
+        {
+          "localized_name": "input_negative",
+          "name": "input_negative",
+          "type": "STRING",
+          "links": [
+            333
+          ]
+        },
+        {
+          "localized_name": "bypass_matches",
+          "name": "bypass_matches",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "localized_name": "explain_json",
+          "name": "explain_json",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "localized_name": "prompt_diff",
+          "name": "prompt_diff",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "localized_name": "artist_chain",
+          "name": "artist_chain",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "UMI Wildcard Processor - Prompt",
+      "properties": {
+        "Node name for S&R": "UmiAIWildcardNode",
+        "umi_widget_values_by_name": {
+          "text": "this is an amateur photo taken from smartphone, casual photo, candid photograph,\n\nA 26 year old american egirl with two-tone hair and goth make-up taking a risky selfie. She is in a seductive pose",
+          "seed": 537742039541422,
+          "control_after_generate": "randomize",
+          "lora_tags_behavior": "Append to Prompt",
+          "lora_cache_limit": 5,
+          "width": 832,
+          "height": 1216,
+          "bypass_phrase": "",
+          "bypass_phrases": "",
+          "prompt_profile": "None",
+          "prompt_preset": "none",
+          "preset_placement": "append",
+          "section_order": "",
+          "dry_run": false,
+          "anima_prompt_mode": "off",
+          "anima_artist_mode": "keep in prompt",
+          "Open Run Inspector": null,
+          "_frozen_text": "",
+          "_frozen_negative": "",
+          "_frozen_seed": ""
+        }
+      },
+      "widgets_values": [
+        "this is an amateur photo taken from smartphone, casual photo, candid photograph,\n\nA 26 year old american egirl with two-tone hair and goth make-up taking a risky selfie. She is in a seductive pose",
+        537742039541422,
+        "randomize",
+        "Append to Prompt",
+        5,
+        832,
+        1216,
+        "",
+        "",
+        "None",
+        "none",
+        "append",
+        "",
+        false,
+        "off",
+        "keep in prompt",
+        "",
+        "",
+        ""
+      ],
+      "widgets_values_named": {
+        "text": "this is an amateur photo taken from smartphone, casual photo, candid photograph,\n\nA 26 year old american egirl with two-tone hair and goth make-up taking a risky selfie. She is in a seductive pose",
+        "seed": 537742039541422,
+        "control_after_generate": "randomize",
+        "lora_tags_behavior": "Append to Prompt",
+        "lora_cache_limit": 5,
+        "width": 832,
+        "height": 1216,
+        "bypass_phrase": "",
+        "bypass_phrases": "",
+        "prompt_profile": "None",
+        "prompt_preset": "none",
+        "preset_placement": "append",
+        "section_order": "",
+        "dry_run": false,
+        "anima_prompt_mode": "off",
+        "anima_artist_mode": "keep in prompt",
+        "_frozen_text": "",
+        "_frozen_negative": "",
+        "_frozen_seed": ""
+      }
+    },
+    {
+      "id": 152,
+      "type": "UmiSaveImage",
+      "pos": [
+        2070,
+        80
+      ],
+      "size": [
+        560,
+        700
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 328
+        },
+        {
+          "localized_name": "positive_prompt",
+          "name": "positive_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "link": 330
+        },
+        {
+          "localized_name": "negative_prompt",
+          "name": "negative_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "link": 331
+        },
+        {
+          "localized_name": "input_prompt",
+          "name": "input_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "link": 332
+        },
+        {
+          "localized_name": "input_negative",
+          "name": "input_negative",
+          "shape": 7,
+          "type": "STRING",
+          "link": 333
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "UmiSaveImage"
+      },
+      "widgets_values": [
+        "Krea2/%date:yyyy-MM-dd%/Imagen"
+      ],
+      "title": "UMI Save Image",
+      "widgets_values_named": {
+        "filename_prefix": "Krea2/%date:yyyy-MM-dd%/Imagen"
+      }
+    },
+    {
+      "id": 175,
+      "type": "Note",
+      "pos": [
+        470,
+        1130
+      ],
+      "size": [
+        680,
+        230
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "UMI workflow",
+      "properties": {
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "Edit the prompt in UMI Wildcard Processor. Use __wildcard__, {option A|option B}, <lora:name:weight>, and [neg: ...].\n\nResolution Selector supplies the default size; UMI width/height overrides feed the latent. UMI and sampler seeds each randomize independently.\n\nUMI Save Image embeds resolved prompts and original templates. Normalized Attention Guidance was removed; it was already bypassed and disconnected. Original sampler settings are preserved (12 steps, CFG 1, Euler / Simple)."
+      ],
+      "widgets_values_named": {
+        "text": "Edit the prompt in UMI Wildcard Processor. Use __wildcard__, {option A|option B}, <lora:name:weight>, and [neg: ...].\n\nResolution Selector supplies the default size; UMI width/height overrides feed the latent. UMI and sampler seeds each randomize independently.\n\nUMI Save Image embeds resolved prompts and original templates. Normalized Attention Guidance was removed; it was already bypassed and disconnected. Original sampler settings are preserved (12 steps, CFG 1, Euler / Simple)."
+      },
+      "color": "#222",
+      "bgcolor": "#000"
+    }
+  ],
+  "links": [
+    [
+      312,
+      171,
+      0,
+      164,
+      0,
+      "MODEL"
+    ],
+    [
+      313,
+      172,
+      0,
+      164,
+      1,
+      "CLIP"
+    ],
+    [
+      314,
+      166,
+      0,
+      164,
+      7,
+      "INT"
+    ],
+    [
+      315,
+      166,
+      1,
+      164,
+      8,
+      "INT"
+    ],
+    [
+      316,
+      164,
+      0,
+      138,
+      0,
+      "MODEL"
+    ],
+    [
+      317,
+      164,
+      1,
+      104,
+      0,
+      "CLIP"
+    ],
+    [
+      318,
+      164,
+      1,
+      17,
+      0,
+      "CLIP"
+    ],
+    [
+      319,
+      164,
+      2,
+      104,
+      1,
+      "STRING"
+    ],
+    [
+      320,
+      164,
+      3,
+      17,
+      1,
+      "STRING"
+    ],
+    [
+      321,
+      164,
+      4,
+      174,
+      0,
+      "INT"
+    ],
+    [
+      322,
+      164,
+      5,
+      174,
+      1,
+      "INT"
+    ],
+    [
+      323,
+      104,
+      0,
+      138,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      324,
+      17,
+      0,
+      138,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      325,
+      174,
+      0,
+      138,
+      3,
+      "LATENT"
+    ],
+    [
+      326,
+      138,
+      0,
+      139,
+      0,
+      "LATENT"
+    ],
+    [
+      327,
+      173,
+      0,
+      139,
+      1,
+      "VAE"
+    ],
+    [
+      328,
+      139,
+      0,
+      152,
+      0,
+      "IMAGE"
+    ],
+    [
+      329,
+      139,
+      0,
+      165,
+      0,
+      "IMAGE"
+    ],
+    [
+      330,
+      164,
+      2,
+      152,
+      1,
+      "STRING"
+    ],
+    [
+      331,
+      164,
+      3,
+      152,
+      2,
+      "STRING"
+    ],
+    [
+      332,
+      164,
+      7,
+      152,
+      3,
+      "STRING"
+    ],
+    [
+      333,
+      164,
+      8,
+      152,
+      4,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "frontendVersion": "1.53.6",
+    "ue_links": [],
+    "links_added_by_ue": [],
+    "VHS_latentpreview": true,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true,
+    "ds": {
+      "scale": 0.62,
+      "offset": [
+        80,
+        60
+      ]
+    }
+  },
+  "version": 0.4
+}

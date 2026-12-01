@@ -46,24 +46,42 @@ class UmiSettingsDialog {
         this.element.addEventListener("mousedown", (event) => {
             if (event.target === this.element) this.close();
         });
+        this.element.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                this.close();
+            }
+        });
     }
 
     async loadSettings() {
+        this.loadError = "";
         try {
             const response = await api.fetchApi("/umiapp/settings");
             const data = await response.json();
-            this.settings = data.settings || {};
+            if (!response.ok || !data || typeof data.settings !== "object" || data.settings === null) {
+                throw new Error(`the server answered HTTP ${response.status}`);
+            }
+            this.settings = data.settings;
         } catch (error) {
             console.error("[UmiAI Settings] Failed to load settings:", error);
             this.settings = {};
+            // An empty dialog with a Save button looked like "no settings".
+            this.loadError = `Could not load settings: ${error?.message || error}. Check that ComfyUI is running, then reopen this dialog.`;
         }
+    }
+
+    escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => (
+            { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]
+        ));
     }
 
     showMessage(title, message) {
         const body = `
             <div style="padding: 20px;">
-                <h3>${title}</h3>
-                <p>${message}</p>
+                <h3>${this.escapeHtml(title)}</h3>
+                <p>${this.escapeHtml(message)}</p>
             </div>
         `;
         if (app?.ui?.dialog?.show) {
@@ -215,7 +233,22 @@ class UmiSettingsDialog {
             Debug: ["enable_debug_output"]
         };
 
+        // A setting the server knows but this list does not (a newer backend,
+        // an overlay) still gets a row instead of silently having no control.
+        const listed = new Set(Object.values(categories).flat());
+        const unlisted = Object.keys(this.settings).filter(key => !listed.has(key)).sort();
+        if (unlisted.length) categories.Other = unlisted;
+
+        if (this.loadError) {
+            const notice = document.createElement("div");
+            notice.setAttribute("role", "alert");
+            notice.textContent = this.loadError;
+            notice.style.cssText = "margin: 10px 0; padding: 10px; border: 1px solid var(--umi-danger); border-radius: 4px; color: var(--umi-ink-strong);";
+            settingsContainer.appendChild(notice);
+        }
+
         Object.entries(categories).forEach(([categoryName, keys]) => {
+            if (!keys.some(key => key in this.settings)) return;
             const categoryTitle = document.createElement("h3");
             categoryTitle.textContent = categoryName;
             categoryTitle.style.cssText = "margin-top: 20px; margin-bottom: 10px; color: var(--umi-ink); font-size: 1em; border-bottom: 1px solid var(--umi-rule-strong); padding-bottom: 5px;";
@@ -249,6 +282,11 @@ class UmiSettingsDialog {
         saveBtn.textContent = "Save Settings";
         saveBtn.style.cssText = "padding: 8px 16px; cursor: pointer; background: var(--umi-accent); border: 1px solid var(--umi-accent-soft); border-radius: 4px; font-weight: bold;";
         saveBtn.onclick = () => this.saveSettings();
+        if (this.loadError) {
+            // Nothing was loaded, so there is nothing meaningful to save or reset.
+            saveBtn.disabled = true;
+            resetBtn.disabled = true;
+        }
 
         buttonContainer.appendChild(resetBtn);
         buttonContainer.appendChild(cancelBtn);
@@ -259,6 +297,9 @@ class UmiSettingsDialog {
         this.element.appendChild(content);
         if (!this.element.isConnected) document.body.appendChild(this.element);
         this.element.style.display = "flex";
+        // Focus inside the dialog so Escape reaches it and Tab starts here.
+        content.tabIndex = -1;
+        content.focus?.();
     }
 }
 

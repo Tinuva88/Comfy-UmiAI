@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 import { ensureUmiTheme, T } from "./umi_theme.js";
 
 const SIDEBAR_STYLE_ID = "umi-sidebar-style";
@@ -149,6 +150,22 @@ function ensureStyles() {
     document.head.appendChild(style);
 }
 
+// Overlays the server reports as not installed. Their tools are left out of
+// the menu; an installed overlay whose panel failed to load still shows
+// disabled with the reason.
+const absentOverlays = new Set();
+
+async function loadAbsentOverlays() {
+    try {
+        const response = await api.fetchApi("/umiapp/modules");
+        const optional = (await response.json())?.optional || {};
+        absentOverlays.clear();
+        for (const [name, status] of Object.entries(optional)) {
+            if (status === "not installed") absentOverlays.add(name);
+        }
+    } catch { /* status unknown: show every tool */ }
+}
+
 function makeButton(tool, unavailableReason) {
     const btn = document.createElement("button");
     btn.className = "umi-sidebar-btn";
@@ -213,22 +230,31 @@ function renderMenu(el) {
             title: "Assets",
             tools: [
                 {
+                    label: "MOSS Layout Studio", icon: "M", global: "umiMossLayoutStudio",
+                    overlay: "optional_moss",
+                    available: () => typeof window.umiMossLayoutStudio?.show === "function",
+                    action: () => window.umiMossLayoutStudio?.show(),
+                },
+                {
                     label: "Wildcards", icon: "W", global: "umiWildcardBrowser",
                     available: () => typeof window.umiWildcardBrowser?.show === "function",
                     action: () => window.umiWildcardBrowser?.show(),
                 },
                 {
                     label: "LoRA Browser", icon: "L", global: "umiLoraBrowser",
+                    overlay: "optional_ui_tools",
                     available: () => typeof window.umiLoraBrowser?.show === "function",
                     action: () => window.umiLoraBrowser?.show(),
                 },
                 {
                     label: "Image Browser", icon: "I", global: "umiImageBrowser",
+                    overlay: "optional_ui_tools",
                     available: () => typeof window.umiImageBrowser?.show === "function",
                     action: () => window.umiImageBrowser?.show(),
                 },
                 {
                     label: "Danbooru Browser", icon: "D", global: "umiDanbooruBrowser",
+                    overlay: "optional_ui_tools",
                     available: () => typeof window.umiDanbooruBrowser?.show === "function",
                     action: () => window.umiDanbooruBrowser?.show(),
                 },
@@ -263,6 +289,7 @@ function renderMenu(el) {
         heading.textContent = section.title;
         container.appendChild(heading);
         section.tools.forEach(tool => {
+            if (absentOverlays.has(tool.overlay)) return;
             const ready = !tool.available || tool.available();
             let reason = null;
             if (!ready) {
@@ -396,6 +423,7 @@ app.registerExtension({
     name: "Umi.Sidebar",
     async setup() {
         ensureStyles();
+        await loadAbsentOverlays();
         if (registerNativeSidebar()) return;
         watchForSidebarApi();
     }

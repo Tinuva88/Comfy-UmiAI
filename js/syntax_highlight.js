@@ -46,7 +46,9 @@ let lintCleanerEnabled = true;
 // Cache for wildcard previews
 const previewCache = new Map();
 
-// Fetch wildcards data for linting
+// Fetch wildcards data for linting. The wildcard browser calls this again
+// after a save or import, so a file created there stops being flagged.
+window.umiRefreshWildcardLint = () => fetchWildcardsForLinting();
 async function fetchWildcardsForLinting() {
     try {
         const response = await fetch("/umiapp/wildcards");
@@ -93,6 +95,15 @@ function updateAllLintBars() {
         }
     });
 }
+
+// The lint toggle in UMI Settings used to take effect only after a page reload,
+// because this flag is read once at startup.
+globalThis.window?.addEventListener?.("umi-settings-updated", (event) => {
+    const enabled = event?.detail?.settings?.lint_cleaner_enabled;
+    if (typeof enabled !== "boolean" || enabled === lintCleanerEnabled) return;
+    lintCleanerEnabled = enabled;
+    updateAllLintBars();
+});
 
 // Fetch wildcard preview for hover tooltip
 async function fetchWildcardPreview(filename) {
@@ -599,10 +610,35 @@ function isInsideVariableDefinition(text, position) {
     return false;
 }
 
+// __hair*__ / __outfits/*__ pool every matching file. A pattern with "/" is
+// matched against the path, one without against the file name in any folder --
+// the same rule as TagLoader._pattern_records in nodes_lite.py.
+function wildcardPatternMatches(pattern, namesLower) {
+    const normalized = pattern.trim().toLowerCase().replace(/\\/g, '/');
+    const source = normalized
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '.*')
+        .replace(/\?/g, '.');
+    const matcher = new RegExp(`^${source}$`);
+    const byPath = normalized.includes('/');
+    return namesLower.some((name) => matcher.test(byPath ? name : name.split('/').pop()));
+}
+
 function lintPrompt(text) {
     const errors = [];
 
     if (!text) return errors;
+
+    // A JSON prompt keeps its structure; only its string values are expanded.
+    const trimmed = text.trim();
+    if (trimmed[0] === '{' || trimmed[0] === '[') {
+        try {
+            JSON.parse(trimmed);
+            return errors;
+        } catch (_) { /* not JSON: lint as a normal prompt */ }
+    }
+    // [raw]...[/raw] is passed through untouched, so nothing inside is syntax.
+    text = text.replace(/\[raw\][\s\S]*?\[\/raw\]/gi, (block) => ' '.repeat(block.length));
 
     // 1. Check for unclosed braces { }
     let braceCount = 0;
@@ -733,6 +769,31 @@ function lintPrompt(text) {
 
             // Skip if inside a variable definition (resolved at runtime)
             if (isInsideVariableDefinition(text, wcMatch.index)) {
+                continue;
+            }
+
+            // A name built at run time cannot be checked here:
+            // __{hair|eye}_color__, __$kind__, __${kind}_styles__.
+            const wcKey = wcName.split('|')[0];
+            if (/[{}$]/.test(wcKey)) {
+                continue;
+            }
+            // __name|fallback__ resolves to the fallback when the file is missing.
+            if (wcName.includes('|')) {
+                continue;
+            }
+
+            // Glob patterns are valid when at least one file matches.
+            if (/[*?]/.test(wcKey)) {
+                if (!wildcardPatternMatches(wcKey, knownWildcardsLower)) {
+                    errors.push({
+                        type: 'missing',
+                        message: `No wildcard files match: ${wcKey.trim()}`,
+                        index: wcMatch.index,
+                        length: fullMatch.length,
+                        content: fullMatch
+                    });
+                }
                 continue;
             }
 
@@ -976,10 +1037,13 @@ function highlightSyntax(text, errors = []) {
     // lookaround keeps the rule off the second "$" of a "$$" range marker,
     // which it used to colour as a variable. Without the optional '@' the
     // scoped form read as unsupported syntax.
-    result = result.replace(/((?<!\$)\$(?!\$)@?[\w]+)/g, '<span class="umi-hl-variable">$1</span>');
+    // ${name} and ${name|default} are variable uses with an explicit end; the
+    // braces belong to the variable, so rule 11 must not colour them as a choice.
+    result = result.replace(/((?<!\$)\$(?!\$)(?:@?[\w]+|\{[^{}\r\n]*\}))/g, '<span class="umi-hl-variable">$1</span>');
 
     // 11. Dynamic choices: {option1|option2|option3}
-    result = result.replace(/(\{[^{}]+\})/g, '<span class="umi-hl-dynamic">$1</span>');
+    // A brace straight after "$$" is still a choice: {2$${a|b}|c}.
+    result = result.replace(/((?:(?<!\$)|(?<=\$\$))\{[^{}]+\})/g, '<span class="umi-hl-dynamic">$1</span>');
 
     // 12. Weights: (text:1.2) - SD weight syntax
     result = result.replace(/(\([^():]+:\d+\.?\d*\))/g, '<span class="umi-hl-weight">$1</span>');
